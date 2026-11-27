@@ -1,0 +1,94 @@
+{% extends "finance/base.html" %}
+{% load humanize %}
+
+{% block title %}Reports · Ledgerly{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div><p class="eyebrow">LOOKING BACK AND AHEAD</p><h1>Reports</h1><p class="welcome-copy">Explore cash flow, category spending, projections, and net-worth history.</p></div>
+</section>
+
+{% include "finance/period_filter.html" %}
+
+<div class="reports-chart-grid">
+  <section class="panel chart-panel" aria-labelledby="monthly-chart-title">
+    <div class="section-heading"><div><p class="eyebrow">INCOME AND SPENDING</p><h2 id="monthly-chart-title">Cash flow · {{ period_label }}</h2></div></div>
+    <p class="chart-description">Income and spending totals grouped across the selected period.</p>
+    <div class="chart-legend"><span><i class="legend-swatch income-swatch"></i>Income</span><span><i class="legend-swatch expense-swatch"></i>Spending</span></div>
+    <div class="monthly-chart" role="img" aria-label="Grouped bar chart of income and spending for {{ period_label }}">
+      {% for month in month_series %}
+      <div class="month-chart-column">
+        <div class="month-bars">
+          <span class="chart-bar income-bar" style="height:{{ month.income_chart_height }}%" title="{{ month.label }} income: {{ currency_symbol }}{{ month.income|floatformat:2|intcomma }}"></span>
+          <span class="chart-bar expense-bar" style="height:{{ month.expenses_chart_height }}%" title="{{ month.label }} spending: {{ currency_symbol }}{{ month.expenses|floatformat:2|intcomma }}"></span>
+        </div>
+          <span class="chart-axis-label">{{ month.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="chart-data-list">{% for month in month_series %}<div class="chart-data-row"><strong>{{ month.label }}</strong><span>Net {{ currency_symbol }}{{ month.net|floatformat:2|intcomma }}</span><span>Income {{ currency_symbol }}{{ month.income|floatformat:2|intcomma }}</span><span>Spending {{ currency_symbol }}{{ month.expenses|floatformat:2|intcomma }}</span></div>{% endfor %}</div>
+  </section>
+
+  <section class="panel chart-panel" aria-labelledby="category-chart-title">
+    <div class="section-heading"><div><p class="eyebrow">SELECTED PERIOD</p><h2 id="category-chart-title">Spending by category</h2></div></div>
+    <p class="chart-description">Where expense transactions are going during {{ period_label }}.</p>
+    {% if category_report %}
+    <div class="category-visuals">
+      <div class="category-chart" role="img" aria-label="Horizontal bar chart of spending by category">
+        {% for row in category_report %}<div class="category-chart-row"><div class="category-chart-label"><span>{{ row.category }}</span><strong>{{ currency_symbol }}{{ row.amount|floatformat:2|intcomma }}</strong></div><div class="category-track"><div class="category-fill" style="width:{{ row.chart_width }}%;background-color:{{ row.chart_color }}"></div></div></div>{% endfor %}
+      </div>
+      <div class="pie-chart-wrap">
+        <svg class="category-pie-chart" viewBox="0 0 240 240" role="img" aria-labelledby="category-pie-title category-pie-desc">
+          <title id="category-pie-title">Spending by category pie chart</title><desc id="category-pie-desc">Each slice shows that category's share of spending during {{ period_label }}.</desc>
+          {% if category_report|length == 1 %}<circle cx="120" cy="120" r="100" fill="{{ category_report.0.chart_color }}"><title>{{ category_report.0.category }}: {{ currency_symbol }}{{ category_report.0.amount|floatformat:2|intcomma }}</title></circle>{% else %}{% for row in category_report %}<path d="{{ row.pie_path }}" fill="{{ row.chart_color }}" stroke="#fff" stroke-width="2"><title>{{ row.category }}: {{ currency_symbol }}{{ row.amount|floatformat:2|intcomma }} ({{ row.share_percent|floatformat:1 }}%)</title></path>{% endfor %}{% endif %}
+        </svg>
+        <ul class="pie-chart-legend">{% for row in category_report %}<li><i style="background-color:{{ row.chart_color }}"></i><span>{{ row.category }}</span><strong>{{ row.share_percent|floatformat:1 }}%</strong></li>{% endfor %}</ul>
+      </div>
+    </div>
+    {% else %}<div class="empty-state compact-empty"><strong>No spending to chart yet</strong><p>Expense categories will appear here when you add transactions.</p></div>{% endif %}
+  </section>
+
+  <section class="panel chart-panel chart-panel-wide" aria-labelledby="forecast-chart-title">
+    <div class="section-heading"><div><p class="eyebrow">PLANNED AND RECURRING ITEMS</p><h2 id="forecast-chart-title">12-month cash-flow forecast</h2></div></div>
+    <p class="chart-description">Bars show scheduled net cash flow. The line shows projected net worth if those items happen as planned.</p>
+    <div class="chart-legend"><span><i class="legend-swatch forecast-positive-swatch"></i>Positive flow</span><span><i class="legend-swatch forecast-negative-swatch"></i>Negative flow</span><span><i class="legend-line"></i>Projected net worth</span></div>
+    <div class="forecast-flow-chart" role="img" aria-label="Bar chart of monthly planned and recurring net cash flow">
+      {% for month in forecast_series %}
+      <div class="forecast-flow-column">
+        <div class="forecast-flow-half positive-half">{% if month.flow_is_positive %}<span class="forecast-flow-bar positive-flow" style="height:{{ month.flow_chart_height }}%" title="{{ month.label }} scheduled net flow: {{ currency_symbol }}{{ month.recurring_and_planned_net|floatformat:2|intcomma }}"></span>{% endif %}</div>
+        <div class="forecast-zero-line"></div>
+        <div class="forecast-flow-half negative-half">{% if not month.flow_is_positive %}<span class="forecast-flow-bar negative-flow" style="height:{{ month.flow_chart_height }}%" title="{{ month.label }} scheduled net flow: {{ currency_symbol }}{{ month.recurring_and_planned_net|floatformat:2|intcomma }}"></span>{% endif %}</div>
+        <span class="chart-axis-label">{{ month.label|slice:":3" }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="line-chart-wrap">
+      <div class="chart-range-labels"><span>{{ currency_symbol }}{{ forecast_range_max|floatformat:2|intcomma }}</span><span>{{ currency_symbol }}{{ forecast_range_min|floatformat:2|intcomma }}</span></div>
+      <svg class="report-line-chart" viewBox="0 0 720 260" role="img" aria-labelledby="forecast-line-title forecast-line-desc">
+        <title id="forecast-line-title">Projected net-worth line</title><desc id="forecast-line-desc">Net worth over the next twelve months, based on planned transactions and recurring items.</desc>
+        <line class="chart-grid-line" x1="40" y1="40" x2="680" y2="40"></line><line class="chart-grid-line" x1="40" y1="130" x2="680" y2="130"></line><line class="chart-grid-line" x1="40" y1="220" x2="680" y2="220"></line>
+        <polyline class="chart-line forecast-line" points="{% for month in forecast_series %}{{ month.chart_x }},{{ month.chart_y }}{% if not forloop.last %} {% endif %}{% endfor %}"></polyline>
+        {% for month in forecast_series %}<circle class="chart-point forecast-point" cx="{{ month.chart_x }}" cy="{{ month.chart_y }}" r="3"><title>{{ month.label }} projected net worth: {{ currency_symbol }}{{ month.projected_net_worth|floatformat:2|intcomma }}</title></circle>{% endfor %}
+      </svg>
+    </div>
+    <div class="chart-data-list forecast-data-list">{% for month in forecast_series %}<div class="chart-data-row"><strong>{{ month.label }}</strong><span>Net flow {{ currency_symbol }}{{ month.recurring_and_planned_net|floatformat:2|intcomma }}</span><span>Projected net worth {{ currency_symbol }}{{ month.projected_net_worth|floatformat:2|intcomma }}</span></div>{% endfor %}</div>
+  </section>
+
+  <section class="panel chart-panel chart-panel-wide" aria-labelledby="history-chart-title">
+    <div class="section-heading"><div><p class="eyebrow">TRACKING YOUR PROGRESS</p><h2 id="history-chart-title">Net-worth history</h2></div></div>
+    <p class="chart-description">Daily snapshots are recorded when you visit the overview. The line samples up to 30 points from the last year.</p>
+    {% if net_worth_chart %}
+    <div class="line-chart-wrap history-chart-wrap">
+      <div class="chart-range-labels"><span>{{ currency_symbol }}{{ history_range_max|floatformat:2|intcomma }}</span><span>{{ currency_symbol }}{{ history_range_min|floatformat:2|intcomma }}</span></div>
+      <svg class="report-line-chart" viewBox="0 0 720 260" role="img" aria-labelledby="history-line-title history-line-desc">
+        <title id="history-line-title">Historical net-worth line</title><desc id="history-line-desc">Net worth recorded in daily snapshots over the last year.</desc>
+        <line class="chart-grid-line" x1="40" y1="40" x2="680" y2="40"></line><line class="chart-grid-line" x1="40" y1="130" x2="680" y2="130"></line><line class="chart-grid-line" x1="40" y1="220" x2="680" y2="220"></line>
+        <polyline class="chart-line history-line" points="{% for point in net_worth_chart %}{{ point.chart_x }},{{ point.chart_y }}{% if not forloop.last %} {% endif %}{% endfor %}"></polyline>
+        {% for point in net_worth_chart %}<circle class="chart-point history-point" cx="{{ point.chart_x }}" cy="{{ point.chart_y }}" r="3"><title>{{ point.date|date:"M j, Y" }} net worth: {{ currency_symbol }}{{ point.amount|floatformat:2|intcomma }}</title></circle>{% endfor %}
+      </svg>
+    </div>
+    <div class="chart-end-labels">{% for point in net_worth_chart %}{% if forloop.first or forloop.last %}<span>{{ point.date|date:"M j, Y" }}</span>{% endif %}{% endfor %}</div>
+    <div class="chart-data-list history-data-list">{% for snapshot in net_worth_history %}<div class="chart-data-row"><strong>{{ snapshot.date|date:"M j, Y" }}</strong><span>{{ currency_symbol }}{{ snapshot.amount|floatformat:2|intcomma }}</span></div>{% endfor %}</div>
+    {% else %}<div class="empty-state compact-empty"><strong>No history yet</strong><p>Your first snapshot is recorded when you visit the overview.</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

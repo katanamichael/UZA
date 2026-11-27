@@ -1,0 +1,69 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f2">
+    <title>{% block title %}Ledgerly — Personal finances{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'finance/styles.css' %}">
+    <script src="{% static 'finance/app.js' %}" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="{% url 'finance:dashboard' %}" aria-label="Ledgerly home">
+          <span class="brand-mark" aria-hidden="true">L</span>
+          <span>ledgerly</span>
+        </a>
+        <p class="nav-label">WORKSPACE</p>
+        <nav class="navigation" aria-label="Main navigation">
+          <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{% url 'finance:dashboard' %}"><span aria-hidden="true">◫</span> Overview</a>
+          <a class="nav-link {% if active_page == 'transactions' %}active{% endif %}" href="{% url 'finance:transactions' %}"><span aria-hidden="true">↕</span> Transactions</a>
+          <a class="nav-link {% if active_page == 'budgets' %}active{% endif %}" href="{% url 'finance:budgets' %}"><span aria-hidden="true">▤</span> Budgets</a>
+          <a class="nav-link {% if active_page == 'savings_goals' %}active{% endif %}" href="{% url 'finance:savings_goals' %}"><span aria-hidden="true">◎</span> Savings goals</a>
+          <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="{% url 'finance:reports' %}"><span aria-hidden="true">↗</span> Reports</a>
+          <a class="nav-link {% if active_page == 'backups' %}active{% endif %}" href="{% url 'finance:backups' %}"><span aria-hidden="true">⇧</span> Backups</a>
+          <a class="nav-link" href="{% url 'finance:dashboard' %}#accounts"><span aria-hidden="true">$</span> Accounts</a>
+          <a class="nav-link" href="{% url 'finance:dashboard' %}#recurring"><span aria-hidden="true">⟳</span> Recurring</a>
+        </nav>
+        <div class="sidebar-note">
+          <span class="privacy-icon" aria-hidden="true">✳</span>
+          <strong>Your money, your data.</strong>
+          <p>FX: {{ fx_source }}{% if fx_effective_date %} · as of {{ fx_effective_date|date:"M j, Y" }}{% endif %}</p>
+        </div>
+        <p class="sidebar-footer">A little more clarity, every day.</p>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <a class="mobile-brand" href="{% url 'finance:dashboard' %}"><span class="brand-mark" aria-hidden="true">L</span> ledgerly</a>
+          <div class="page-context"><span class="context-dot"></span> PERSONAL FINANCE <span class="context-divider">/</span> {{ page_title|upper }}</div>
+          <form class="currency-picker" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="set_currency">
+            <label>
+              <span class="sr-only">Display currency</span>
+              <select name="currency" aria-label="Display currency" data-auto-submit>
+                {% for code, symbol in currencies %}
+                <option value="{{ code }}" {% if currency == code %}selected{% endif %}>{{ code }} {{ symbol }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </form>
+          <form class="logout-form" method="post" action="{% url 'finance:logout' %}">{% csrf_token %}<span>{{ request.user.username }}</span><button class="text-button" type="submit">Sign out</button></form>
+        </header>
+
+        <div class="content-wrap">
+          {% if messages %}
+          <div class="messages" role="status" aria-live="polite">
+            {% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}
+          </div>
+          {% endif %}
+          {% block content %}{% endblock %}
+          <footer class="content-footer">Made for your peace of mind <span aria-hidden="true">✳</span></footer>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

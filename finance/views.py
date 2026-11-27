@@ -1,0 +1,1240 @@
+import calendar
+import csv
+import json
+import math
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from io import TextIOWrapper
+
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import ValidationError
+from django.db import transaction as db_transaction
+from django.db.utils import IntegrityError
+from django.db.models import Q, Sum
+from django.db.models.functions import ExtractYear
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+
+from .forms import (
+    AccountForm,
+    AddSavingsForm,
+    BudgetForm,
+    PlannedTransactionForm,
+    RecurringPaymentForm,
+    SavingsGoalForm,
+    TransactionForm,
+    TransferForm,
+)
+from .models import (
+    Account,
+    Budget,
+    CURRENCY_CHOICES,
+    EXPENSE_CATEGORY_CHOICES,
+    NetWorthSnapshot,
+    PlannedTransaction,
+    RecurringPayment,
+    SavingsGoal,
+    Transaction,
+    Transfer,
+)
+from .currency import MANUAL_RATES, get_exchange_rates, usd_per_unit
+
+
+CURRENCIES = {
+    code: label.split(" ", 1)[1] for code, label in CURRENCY_CHOICES
+}
+
+PAGE_TEMPLATES = {
+    "dashboard": "finance/dashboard.html",
+    "transactions": "finance/transactions.html",
+    "budgets": "finance/budgets.html",
+    "savings_goals": "finance/savings_goals.html",
+    "reports": "finance/reports.html",
+    "backups": "finance/backups.html",
+}
+
+PAGE_TITLES = {
+    "dashboard": "Overview",
+    "transactions": "Transactions",
+    "budgets": "Budgets",
+    "savings_goals": "Savings goals",
+    "reports": "Reports",
+    "backups": "Backups",
+}
+
+CENT = Decimal("0.01")
+PERIOD_CHOICES = (
+    ("all", "All time"),
+    ("day", "Daily"),
+    ("week", "Weekly"),
+    ("month", "Monthly"),
+    ("quarter", "Quarterly"),
+    ("year", "Yearly"),
+)
+
+
+def _period_range(period, anchor):
+    """Return inclusive dates and a label for the selected reporting period."""
+    if period == "day":
+        start = end = anchor
+    elif period == "week":
+        start = anchor - timedelta(days=anchor.weekday())
+        end = start + timedelta(days=6)
+    elif period == "month":
+        start = date(anchor.year, anchor.month, 1)
+        end = date(anchor.year, anchor.month, calendar.monthrange(anchor.year, anchor.month)[1])
+    elif period == "quarter":
+        first_month = ((anchor.month - 1) // 3) * 3 + 1
+        start = date(anchor.year, first_month, 1)
+        last_month = first_month + 2
+        end = date(anchor.year, last_month, calendar.monthrange(anchor.year, last_month)[1])
+    elif period == "year":
+        start, end = date(anchor.year, 1, 1), date(anchor.year, 12, 31)
+    else:
+        return None, None, "All time"
+    return start, end, f"{start:%b %d, %Y} – {end:%b %d, %Y}"
+
+
+def _current_page(request):
+    page = getattr(request.resolver_match, "url_name", "dashboard")
+    return page if page in PAGE_TEMPLATES else "dashboard"
+
+
+def _redirect_current_page(request):
+    return redirect(f"finance:{_current_page(request)}")
+
+
+def convert_currency(amount, currency, rates=None):
+    """Convert a USD-stored amount to the selected display currency."""
+    if rates is None:
+        rates, _, _ = get_exchange_rates()
+    rate = rates.get(currency, Decimal("1"))
+    return (Decimal(amount) * rate).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def to_base_currency(amount, currency, rates=None):
+    """Convert an amount entered in the selected currency back to stored USD."""
+    if rates is None:
+        rates, _, _ = get_exchange_rates()
+    rate = rates.get(currency, Decimal("1"))
+    return (Decimal(amount) / rate).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def next_occurrence(current, frequency):
+    if frequency == RecurringPayment.Frequency.WEEKLY:
+        from datetime import timedelta
+        return current + timedelta(days=7)
+    if frequency == RecurringPayment.Frequency.YEARLY:
+        year, month = current.year + 1, current.month
+    else:
+        year, month = current.year + (current.month == 12), current.month % 12 + 1
+    return date(year, month, min(current.day, calendar.monthrange(year, month)[1]))
+
+
+@login_required
+def export_transactions(request):
+    currency = request.session.get("currency", "USD")
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = "attachment; filename=ledgerly-transactions.csv"
+    writer = csv.writer(response)
+    writer.writerow(["date", "description", "amount", "kind", "category", "account", f"currency ({currency})"])
+    for item in Transaction.objects.filter(owner=request.user).select_related("account"):
+        writer.writerow([item.date.isoformat(), item.description, convert_currency(item.amount, currency), item.kind, item.category, item.account.name if item.account else "", currency])
+    return response
+
+
+@login_required
+def export_backup(request):
+    user = request.user
+    data = {
+        "format": "ledgerly-backup",
+        "version": 1,
+        "created_at": timezone.now().isoformat(),
+        "currency": request.session.get("currency", "USD"),
+        "accounts": [
+            {
+                "id": item.pk, "name": item.name, "kind": item.kind,
+                "opening_balance": str(item.opening_balance), "currency": item.currency,
+            }
+            for item in Account.objects.filter(owner=user)
+        ],
+        "transactions": [
+            {
+                "description": item.description, "amount": str(item.amount),
+                "original_amount": str(item.original_amount or item.amount),
+                "currency": item.currency, "exchange_rate": str(item.exchange_rate),
+                "kind": item.kind, "category": item.category, "date": item.date.isoformat(),
+                "account": item.account_id,
+            }
+            for item in Transaction.objects.filter(owner=user)
+        ],
+        "transfers": [
+            {
+                "source": item.source_id, "destination": item.destination_id,
+                "amount": str(item.amount),
+                "original_amount": str(item.original_amount or item.amount),
+                "currency": item.currency, "exchange_rate": str(item.exchange_rate),
+                "date": item.date.isoformat(),
+                "savings_goal": item.savings_goal_id,
+            }
+            for item in Transfer.objects.filter(owner=user)
+        ],
+        "budgets": [
+            {
+                "category": item.category, "monthly_limit": str(item.monthly_limit),
+                "created_at": timezone.localtime(item.created_at).date().isoformat(),
+            }
+            for item in Budget.objects.filter(owner=user)
+        ],
+        "goals": [
+            {
+                "id": item.pk,
+                "name": item.name, "target": str(item.target), "saved": str(item.saved),
+                "target_date": item.target_date.isoformat() if item.target_date else None,
+            }
+            for item in SavingsGoal.objects.filter(owner=user)
+        ],
+        "recurring_items": [
+            {
+                "name": item.name, "amount": str(item.amount),
+                "original_amount": str(item.original_amount or item.amount),
+                "currency": item.currency, "exchange_rate": str(item.exchange_rate),
+                "frequency": item.frequency, "next_date": item.next_date.isoformat(),
+                "kind": item.kind, "category": item.category, "account": item.account_id,
+            }
+            for item in RecurringPayment.objects.filter(owner=user)
+        ],
+        "planned_transactions": [
+            {
+                "description": item.description, "amount": str(item.amount),
+                "original_amount": str(item.original_amount or item.amount),
+                "currency": item.currency, "exchange_rate": str(item.exchange_rate),
+                "kind": item.kind, "category": item.category, "date": item.date.isoformat(),
+                "account": item.account_id,
+            }
+            for item in PlannedTransaction.objects.filter(owner=user)
+        ],
+        "net_worth_snapshots": [
+            {"date": item.date.isoformat(), "amount": str(item.amount)}
+            for item in NetWorthSnapshot.objects.filter(owner=user)
+        ],
+    }
+    response = HttpResponse(
+        json.dumps(data, indent=2),
+        content_type="application/json; charset=utf-8",
+    )
+    response["Content-Disposition"] = 'attachment; filename="ledgerly-backup.json"'
+    return response
+
+
+def _backup_decimal(record, field, default=None):
+    value = record.get(field, default)
+    if value is None:
+        return None
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise ValueError(f"Invalid decimal value for {field}.") from None
+    if not result.is_finite():
+        raise ValueError(f"Invalid decimal value for {field}.")
+    return result
+
+
+def _backup_date(record, field, optional=False):
+    value = record.get(field)
+    if optional and value in (None, ""):
+        return None
+    parsed = parse_date(str(value)) if value else None
+    if parsed is None:
+        raise ValueError(f"Invalid date value for {field}.")
+    return parsed
+
+
+def _backup_account(account_map, account_id):
+    if account_id in (None, ""):
+        return None
+    try:
+        return account_map[str(account_id)]
+    except KeyError:
+        raise ValueError("A backup record refers to an account that is missing.") from None
+
+
+def _backup_goal(goal_map, goal_id):
+    if goal_id in (None, ""):
+        return None
+    try:
+        return goal_map[str(goal_id)]
+    except KeyError:
+        raise ValueError("A backup transfer refers to a savings goal that is missing.") from None
+
+
+def restore_backup(user, payload):
+    expected_lists = (
+        "accounts", "transactions", "transfers", "budgets", "goals",
+        "recurring_items", "planned_transactions", "net_worth_snapshots",
+    )
+    if not isinstance(payload, dict) or payload.get("format") != "ledgerly-backup" or payload.get("version") != 1:
+        raise ValueError("This is not a supported Ledgerly backup.")
+    if any(not isinstance(payload.get(key), list) for key in expected_lists):
+        raise ValueError("The backup is incomplete or has an invalid structure.")
+    if sum(len(payload[key]) for key in expected_lists) > 20000:
+        raise ValueError("This backup contains too many records.")
+    if any(
+        not isinstance(record, dict)
+        for key in expected_lists
+        for record in payload[key]
+    ):
+        raise ValueError("Every backup record must be a JSON object.")
+    account_ids = [str(record.get("id")) for record in payload["accounts"]]
+    if any(record.get("id") is None for record in payload["accounts"]) or len(account_ids) != len(set(account_ids)):
+        raise ValueError("Account identifiers in the backup must be present and unique.")
+    goal_ids = [str(record["id"]) for record in payload["goals"] if "id" in record]
+    if len(goal_ids) != len(set(goal_ids)):
+        raise ValueError("Savings goal identifiers in the backup must be unique.")
+
+    account_map = {}
+    goal_map = {}
+    with db_transaction.atomic():
+        PlannedTransaction.objects.filter(owner=user).delete()
+        Transfer.objects.filter(owner=user).delete()
+        Transaction.objects.filter(owner=user).delete()
+        RecurringPayment.objects.filter(owner=user).delete()
+        SavingsGoal.objects.filter(owner=user).delete()
+        Budget.objects.filter(owner=user).delete()
+        Account.objects.filter(owner=user).delete()
+        NetWorthSnapshot.objects.filter(owner=user).delete()
+
+        for record in payload["accounts"]:
+            if not isinstance(record, dict) or "id" not in record:
+                raise ValueError("An account entry in the backup is invalid.")
+            account = Account(
+                owner=user,
+                name=str(record.get("name", "")),
+                kind=record.get("kind", Account.Kind.BANK),
+                opening_balance=_backup_decimal(record, "opening_balance", "0"),
+                currency=record.get("currency", "USD"),
+            )
+            account.full_clean()
+            account.save()
+            account_map[str(record["id"])] = account
+
+        for record in payload["transactions"]:
+            if not isinstance(record, dict):
+                raise ValueError("A transaction entry in the backup is invalid.")
+            transaction_item = Transaction(
+                owner=user,
+                description=str(record.get("description", "")),
+                amount=_backup_decimal(record, "amount"),
+                original_amount=_backup_decimal(record, "original_amount", record.get("amount")),
+                exchange_rate=_backup_decimal(record, "exchange_rate", "1"),
+                currency=record.get("currency", "USD"),
+                kind=record.get("kind", ""),
+                category=record.get("category", ""),
+                date=_backup_date(record, "date"),
+                account=_backup_account(account_map, record.get("account")),
+            )
+            transaction_item.full_clean()
+            transaction_item.save()
+
+        for record in payload["budgets"]:
+            budget = Budget(
+                owner=user,
+                category=record.get("category", ""),
+                monthly_limit=_backup_decimal(record, "monthly_limit"),
+            )
+            budget.full_clean()
+            budget.save()
+            created = _backup_date(record, "created_at", optional=True)
+            if created:
+                Budget.objects.filter(pk=budget.pk).update(
+                    created_at=timezone.make_aware(datetime.combine(created, time.min))
+                )
+
+        for record in payload["goals"]:
+            goal = SavingsGoal(
+                owner=user,
+                name=str(record.get("name", "")),
+                target=_backup_decimal(record, "target"),
+                saved=_backup_decimal(record, "saved", "0"),
+                target_date=_backup_date(record, "target_date", optional=True),
+            )
+            goal.full_clean()
+            goal.save()
+            if "id" in record:
+                goal_map[str(record["id"])] = goal
+
+        for record in payload["transfers"]:
+            transfer_item = Transfer(
+                owner=user,
+                source=_backup_account(account_map, record.get("source")),
+                destination=_backup_account(account_map, record.get("destination")),
+                amount=_backup_decimal(record, "amount"),
+                original_amount=_backup_decimal(record, "original_amount", record.get("amount")),
+                exchange_rate=_backup_decimal(record, "exchange_rate", "1"),
+                currency=record.get("currency", "USD"),
+                date=_backup_date(record, "date"),
+                savings_goal=_backup_goal(goal_map, record.get("savings_goal")),
+            )
+            transfer_item.full_clean()
+            transfer_item.save()
+
+        for record in payload["recurring_items"]:
+            recurring = RecurringPayment(
+                owner=user,
+                name=str(record.get("name", "")),
+                amount=_backup_decimal(record, "amount"),
+                original_amount=_backup_decimal(record, "original_amount", record.get("amount")),
+                exchange_rate=_backup_decimal(record, "exchange_rate", "1"),
+                currency=record.get("currency", "USD"),
+                frequency=record.get("frequency", ""),
+                next_date=_backup_date(record, "next_date"),
+                kind=record.get("kind", ""),
+                category=record.get("category", "Other"),
+                account=_backup_account(account_map, record.get("account")),
+            )
+            recurring.full_clean()
+            recurring.save()
+
+        for record in payload["planned_transactions"]:
+            planned = PlannedTransaction(
+                owner=user,
+                description=str(record.get("description", "")),
+                amount=_backup_decimal(record, "amount"),
+                original_amount=_backup_decimal(record, "original_amount", record.get("amount")),
+                exchange_rate=_backup_decimal(record, "exchange_rate", "1"),
+                currency=record.get("currency", "USD"),
+                kind=record.get("kind", ""),
+                category=record.get("category", "Other"),
+                date=_backup_date(record, "date"),
+                account=_backup_account(account_map, record.get("account")),
+            )
+            planned.full_clean()
+            planned.save()
+
+        for record in payload["net_worth_snapshots"]:
+            snapshot = NetWorthSnapshot(
+                owner=user,
+                date=_backup_date(record, "date"),
+                amount=_backup_decimal(record, "amount"),
+            )
+            snapshot.full_clean()
+            snapshot.save()
+
+
+def register(request):
+    if request.user.is_authenticated:
+        return redirect("finance:dashboard")
+    form = UserCreationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        with db_transaction.atomic():
+            user = form.save()
+            models = [Transaction, Account, Transfer, Budget, SavingsGoal, RecurringPayment]
+            has_owned_data = any(model.objects.filter(owner__isnull=False).exists() for model in models)
+            if not has_owned_data:
+                for model in models:
+                    model.objects.filter(owner__isnull=True).update(owner=user)
+        login(request, user)
+        return redirect("finance:dashboard")
+    return render(request, "registration/register.html", {"form": form})
+
+
+@login_required
+def dashboard(request):
+    today = timezone.localdate()
+    currency = request.session.get("currency", "USD")
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "set_currency":
+            selected = request.POST.get("currency")
+            if selected in CURRENCIES:
+                request.session["currency"] = selected
+            else:
+                messages.error(request, "Choose a supported currency.")
+            return _redirect_current_page(request)
+        if action == "restore_backup":
+            upload = request.FILES.get("file")
+            if request.POST.get("confirm_replace") != "yes":
+                messages.error(request, "Confirm that restore will replace your current finance data.")
+            elif not upload:
+                messages.error(request, "Choose a Ledgerly JSON backup to restore.")
+            elif upload.size > 20 * 1024 * 1024:
+                messages.error(request, "The backup file must be 20 MB or smaller.")
+            else:
+                try:
+                    payload = json.loads(upload.read().decode("utf-8"))
+                    restore_backup(request.user, payload)
+                    backed_up_currency = payload.get("currency")
+                    if backed_up_currency in CURRENCIES:
+                        request.session["currency"] = backed_up_currency
+                    messages.success(request, "Your finance data was restored from the backup.")
+                except (
+                    UnicodeDecodeError,
+                    json.JSONDecodeError,
+                    ValueError,
+                    ValidationError,
+                    IntegrityError,
+                    TypeError,
+                    KeyError,
+                ) as error:
+                    messages.error(request, f"Backup restore failed; no data was changed. {error}")
+            return _redirect_current_page(request)
+        if action == "transaction":
+            item_id = request.POST.get("item_id")
+            instance = get_object_or_404(Transaction, pk=item_id, owner=request.user) if item_id else None
+            stored_amount = instance.amount if instance else None
+            stored_original_amount = instance.original_amount if instance else None
+            stored_exchange_rate = instance.exchange_rate if instance else None
+            stored_currency = instance.currency if instance else None
+            form = TransactionForm(request.POST, instance=instance, user=request.user)
+            if form.is_valid():
+                transaction = form.save(commit=False)
+                input_currency = form.cleaned_data["currency"] or currency
+                rates, _, _ = get_exchange_rates()
+                original_amount = form.cleaned_data["amount"]
+                if (
+                    instance
+                    and input_currency == stored_currency
+                    and original_amount == (stored_original_amount or stored_amount)
+                ):
+                    transaction.amount = stored_amount
+                    transaction.original_amount = stored_original_amount
+                    transaction.exchange_rate = stored_exchange_rate
+                else:
+                    transaction.original_amount = original_amount
+                    transaction.exchange_rate = usd_per_unit(input_currency, rates)
+                    transaction.amount = to_base_currency(
+                        original_amount, input_currency, rates
+                    )
+                transaction.currency = input_currency
+                transaction.owner = request.user
+                transaction.save()
+                messages.success(request, "Transaction updated." if item_id else "Transaction added.")
+                return _redirect_current_page(request)
+            return render_dashboard(request, today, currency, transaction_form=form, open_form="transaction-form")
+        if action == "import_csv":
+            upload = request.FILES.get("file")
+            if not upload:
+                messages.error(request, "Choose a CSV file to import.")
+            else:
+                try:
+                    reader = csv.DictReader(TextIOWrapper(upload.file, encoding="utf-8-sig"))
+                    required = {"date", "description", "amount", "kind", "category"}
+                    if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+                        raise ValueError("CSV needs date, description, amount, kind, and category columns.")
+                    file_currency = currency
+                    for header in reader.fieldnames:
+                        if header.lower().startswith("currency (") and header.endswith(")"):
+                            candidate = header[10:-1].upper()
+                            if candidate in CURRENCIES:
+                                file_currency = candidate
+                            break
+                    with db_transaction.atomic():
+                        imported = 0
+                        for row_number, row in enumerate(reader, start=2):
+                            data = {key: (row.get(key) or "").strip() for key in required}
+                            account_name = (row.get("account") or "").strip()
+                            if account_name:
+                                matched_account = Account.objects.filter(name=account_name, owner=request.user).first()
+                                if not matched_account:
+                                    raise ValueError(f"Row {row_number}: unknown account '{account_name}'.")
+                                data["account"] = str(matched_account.pk)
+                            else:
+                                data["account"] = ""
+                            data["currency"] = file_currency
+                            if not data["date"] and not data["description"]:
+                                continue
+                            form = TransactionForm(data, user=request.user)
+                            if not form.is_valid():
+                                raise ValueError(f"Row {row_number}: {form.errors.as_text()}")
+                            entry = form.save(commit=False)
+                            rates, _, _ = get_exchange_rates()
+                            entry.original_amount = form.cleaned_data["amount"]
+                            entry.currency = file_currency
+                            entry.exchange_rate = usd_per_unit(file_currency, rates)
+                            entry.amount = to_base_currency(
+                                form.cleaned_data["amount"], file_currency, rates
+                            )
+                            entry.owner = request.user
+                            entry.save()
+                            imported += 1
+                    messages.success(request, f"Imported {imported} transaction(s). Amounts were read in {file_currency}.")
+                except (ValueError, UnicodeDecodeError, csv.Error) as error:
+                    messages.error(request, str(error))
+            return _redirect_current_page(request)
+        if action == "account":
+            form = AccountForm(request.POST)
+            if form.is_valid():
+                account = form.save(commit=False)
+                rates, _, _ = get_exchange_rates()
+                account.opening_balance = to_base_currency(
+                    form.cleaned_data["opening_balance"], form.cleaned_data["currency"], rates
+                )
+                account.owner = request.user
+                account.save()
+                messages.success(request, "Account added.")
+                return _redirect_current_page(request)
+            return render_dashboard(request, today, currency, account_form=form, open_form="account-form")
+        if action == "transfer":
+            form = TransferForm(request.POST, user=request.user)
+            if form.is_valid():
+                transfer = form.save(commit=False)
+                input_currency = form.cleaned_data["currency"] or currency
+                rates, _, _ = get_exchange_rates()
+                transfer.original_amount = form.cleaned_data["amount"]
+                transfer.currency = input_currency
+                transfer.exchange_rate = usd_per_unit(input_currency, rates)
+                transfer.amount = to_base_currency(
+                    form.cleaned_data["amount"], input_currency, rates
+                )
+                transfer.owner = request.user
+                transfer.save()
+                messages.success(request, "Transfer recorded.")
+                return _redirect_current_page(request)
+            return render_dashboard(request, today, currency, transfer_form=form, open_form="transfer-form")
+        if action == "budget":
+            existing_categories = set(Budget.objects.filter(owner=request.user).values_list("category", flat=True))
+            available = [
+                value for value, _ in EXPENSE_CATEGORY_CHOICES if value not in existing_categories
+            ]
+            form = BudgetForm(request.POST, available_categories=available)
+            if form.is_valid():
+                budget = form.save(commit=False)
+                budget.monthly_limit = to_base_currency(
+                    form.cleaned_data["monthly_limit"], currency
+                )
+                budget.owner = request.user
+                budget.save()
+                messages.success(request, "Monthly budget added.")
+                return _redirect_current_page(request)
+            return render_dashboard(request, today, currency, budget_form=form, open_form="budget-form")
+        if action == "goal":
+            form = SavingsGoalForm(request.POST)
+            if form.is_valid():
+                goal = form.save(commit=False)
+                goal.target = to_base_currency(form.cleaned_data["target"], currency)
+                goal.saved = to_base_currency(form.cleaned_data["saved"], currency)
+                goal.owner = request.user
+                goal.save()
+                messages.success(request, "Savings goal created.")
+                return _redirect_current_page(request)
+            return render_dashboard(request, today, currency, goal_form=form, open_form="goal-form")
+        if action == "recurring":
+            form = RecurringPaymentForm(request.POST, user=request.user)
+            if form.is_valid():
+                recurring = form.save(commit=False)
+                input_currency = form.cleaned_data["currency"] or currency
+                rates, _, _ = get_exchange_rates()
+                recurring.original_amount = form.cleaned_data["amount"]
+                recurring.currency = input_currency
+                recurring.exchange_rate = usd_per_unit(input_currency, rates)
+                recurring.amount = to_base_currency(
+                    form.cleaned_data["amount"], input_currency, rates
+                )
+                recurring.owner = request.user
+                recurring.save()
+                messages.success(request, "Recurring item added.")
+                return _redirect_current_page(request)
+            return render_dashboard(request, today, currency, recurring_form=form, open_form="recurring-form")
+        if action == "planned_transaction":
+            form = PlannedTransactionForm(request.POST, user=request.user)
+            if form.is_valid():
+                planned = form.save(commit=False)
+                input_currency = form.cleaned_data["currency"] or currency
+                rates, _, _ = get_exchange_rates()
+                planned.original_amount = form.cleaned_data["amount"]
+                planned.currency = input_currency
+                planned.exchange_rate = usd_per_unit(input_currency, rates)
+                planned.amount = to_base_currency(
+                    form.cleaned_data["amount"], input_currency, rates
+                )
+                planned.owner = request.user
+                planned.save()
+                messages.success(request, "Planned transaction added.")
+                return _redirect_current_page(request)
+            return render_dashboard(
+                request, today, currency, planned_form=form, open_form="planned-form"
+            )
+        if action == "record_recurring":
+            item = get_object_or_404(RecurringPayment, pk=request.POST.get("item_id"), owner=request.user)
+            with db_transaction.atomic():
+                Transaction.objects.create(
+                    description=item.name[:60], amount=item.amount, kind=item.kind,
+                    category=item.category, date=today, account=item.account,
+                    owner=request.user, currency=item.currency,
+                    original_amount=item.original_amount, exchange_rate=item.exchange_rate,
+                )
+                item.next_date = next_occurrence(max(item.next_date, today), item.frequency)
+                item.save(update_fields=["next_date"])
+            messages.success(request, f"{item.name} recorded as a transaction.")
+            return _redirect_current_page(request)
+        if action == "record_planned_transaction":
+            item = get_object_or_404(
+                PlannedTransaction, pk=request.POST.get("item_id"), owner=request.user
+            )
+            with db_transaction.atomic():
+                Transaction.objects.create(
+                    description=item.description,
+                    amount=item.amount,
+                    kind=item.kind,
+                    category=item.category,
+                    date=item.date,
+                    account=item.account,
+                    owner=request.user,
+                    currency=item.currency,
+                    original_amount=item.original_amount or item.amount,
+                    exchange_rate=item.exchange_rate,
+                )
+                item.delete()
+            messages.success(request, f"{item.description} recorded as a transaction.")
+            return _redirect_current_page(request)
+        if action == "add_savings":
+            goal = get_object_or_404(SavingsGoal, pk=request.POST.get("goal_id"), owner=request.user)
+            form = AddSavingsForm(request.POST, user=request.user)
+            if form.is_valid():
+                input_currency = form.cleaned_data["currency"]
+                rates, _, _ = get_exchange_rates()
+                original_amount = form.cleaned_data["amount"]
+                transfer = Transfer(
+                    source=form.cleaned_data["source"],
+                    destination=form.cleaned_data["destination"],
+                    amount=to_base_currency(original_amount, input_currency, rates),
+                    date=form.cleaned_data["date"],
+                    owner=request.user,
+                    currency=input_currency,
+                    original_amount=original_amount,
+                    exchange_rate=usd_per_unit(input_currency, rates),
+                    savings_goal=goal,
+                )
+                transfer.full_clean()
+                with db_transaction.atomic():
+                    transfer.save()
+                    goal.saved += transfer.amount
+                    goal.save(update_fields=["saved"])
+                messages.success(request, f"Savings added to {goal.name}.")
+                return _redirect_current_page(request)
+            return render_dashboard(
+                request,
+                today,
+                currency,
+                savings_form=form,
+                open_form=f"goal-form-{goal.pk}",
+                savings_goal_id=goal.pk,
+            )
+        if action in {
+            "delete_transaction", "delete_budget", "delete_goal",
+            "delete_recurring", "delete_planned_transaction",
+        }:
+            delete_map = {
+                "delete_transaction": (Transaction, "Transaction deleted."),
+                "delete_budget": (Budget, "Budget deleted."),
+                "delete_goal": (SavingsGoal, "Savings goal deleted."),
+                "delete_recurring": (RecurringPayment, "Recurring item deleted."),
+                "delete_planned_transaction": (PlannedTransaction, "Planned transaction deleted."),
+            }
+            model, success_message = delete_map[action]
+            item = get_object_or_404(model, pk=request.POST.get("item_id"), owner=request.user)
+            item.delete()
+            messages.success(request, success_message)
+            return _redirect_current_page(request)
+        messages.error(request, "That action is not available.")
+        return _redirect_current_page(request)
+
+    return render_dashboard(request, today, currency)
+
+
+def render_dashboard(
+    request,
+    today,
+    currency,
+    transaction_form=None,
+    budget_form=None,
+    goal_form=None,
+    recurring_form=None,
+    savings_form=None,
+    account_form=None,
+    transfer_form=None,
+    planned_form=None,
+    open_form="",
+    savings_goal_id=None,
+):
+    rates, fx_source, fx_effective_date = get_exchange_rates()
+    requested_period = request.GET.get("period")
+    if requested_period is None and _current_page(request) == "transactions" and (
+        request.GET.get("date_from") or request.GET.get("date_to")
+    ):
+        requested_period = "all"
+    requested_period = requested_period or "month"
+    period = requested_period if requested_period in dict(PERIOD_CHOICES) else "month"
+    period_date = parse_date(request.GET.get("period_date", "")) or today
+    period_start, period_end, period_label = _period_range(period, period_date)
+
+    period_transactions = Transaction.objects.filter(owner=request.user)
+    if period_start:
+        period_transactions = period_transactions.filter(date__gte=period_start, date__lte=period_end)
+
+    editing_transaction = None
+    if not transaction_form and request.GET.get("edit_transaction"):
+        editing_transaction = get_object_or_404(Transaction, pk=request.GET["edit_transaction"], owner=request.user)
+        transaction_form = TransactionForm(
+            instance=editing_transaction,
+            initial={
+                "amount": editing_transaction.original_amount or editing_transaction.amount,
+                "currency": editing_transaction.currency,
+            },
+            user=request.user,
+        )
+        open_form = "transaction-form"
+    month_transactions = Transaction.objects.filter(owner=request.user, date__year=today.year, date__month=today.month)
+    totals = period_transactions.aggregate(
+        income=Sum("amount", filter=Q(kind=Transaction.Kind.INCOME)),
+        expenses=Sum("amount", filter=Q(kind=Transaction.Kind.EXPENSE)),
+    )
+    income = totals["income"] or Decimal("0.00")
+    expenses = totals["expenses"] or Decimal("0.00")
+
+    spend_by_category = {
+        row["category"]: row["total"]
+        for row in month_transactions.filter(kind=Transaction.Kind.EXPENSE)
+        .values("category")
+        .annotate(total=Sum("amount"))
+    }
+    period_spend_by_category = {
+        row["category"]: row["total"]
+        for row in period_transactions.filter(kind=Transaction.Kind.EXPENSE)
+        .values("category")
+        .annotate(total=Sum("amount"))
+    }
+    budget_items = []
+    current_month = date(today.year, today.month, 1)
+    reminders = []
+    for budget in Budget.objects.filter(owner=request.user):
+        rollover = Decimal("0.00")
+        created_date = timezone.localtime(budget.created_at).date()
+        budget_month = date(created_date.year, created_date.month, 1)
+        while budget_month < current_month:
+            next_month = date(
+                budget_month.year + (budget_month.month == 12),
+                budget_month.month % 12 + 1,
+                1,
+            )
+            previous_spending = (
+                Transaction.objects.filter(
+                    owner=request.user,
+                    category=budget.category,
+                    kind=Transaction.Kind.EXPENSE,
+                    date__gte=budget_month,
+                    date__lt=next_month,
+                ).aggregate(total=Sum("amount"))["total"]
+                or Decimal("0.00")
+            )
+            rollover = max(budget.monthly_limit + rollover - previous_spending, Decimal("0.00"))
+            budget_month = next_month
+        spent = spend_by_category.get(budget.category, Decimal("0.00"))
+        available = budget.monthly_limit + rollover
+        percentage = min(float(spent / available * 100), 100) if available else 0
+        if spent > available:
+            reminders.append(
+                {"kind": "warning", "message": f"{budget.category} is over budget this month."}
+            )
+        elif available and spent / available >= Decimal("0.9"):
+            reminders.append(
+                {"kind": "notice", "message": f"{budget.category} has less than 10% of its budget left."}
+            )
+        budget_items.append(
+            {
+                "budget": budget,
+                "display_limit": convert_currency(budget.monthly_limit, currency, rates),
+                "rollover": convert_currency(rollover, currency, rates),
+                "available": convert_currency(available, currency, rates),
+                "spent": convert_currency(spent, currency, rates),
+                "period_spent": convert_currency(
+                    period_spend_by_category.get(budget.category, Decimal("0.00")), currency, rates
+                ),
+                "remaining": convert_currency(
+                    max(available - spent, Decimal("0.00")), currency, rates
+                ),
+                "percentage": percentage,
+                "over_budget": spent > available,
+            }
+        )
+
+    transaction_query = Transaction.objects.filter(owner=request.user).select_related("account")
+    if period_start:
+        transaction_query = transaction_query.filter(date__gte=period_start, date__lte=period_end)
+    search = request.GET.get("q", "").strip()
+    kind_filter = request.GET.get("kind", "")
+    date_from = request.GET.get("date_from", "")
+    date_to = request.GET.get("date_to", "")
+    try:
+        parsed_from = date.fromisoformat(date_from) if date_from else None
+    except ValueError:
+        parsed_from, date_from = None, ""
+    try:
+        parsed_to = date.fromisoformat(date_to) if date_to else None
+    except ValueError:
+        parsed_to, date_to = None, ""
+    if search:
+        transaction_query = transaction_query.filter(Q(description__icontains=search) | Q(category__icontains=search) | Q(account__name__icontains=search))
+    if kind_filter in {Transaction.Kind.INCOME, Transaction.Kind.EXPENSE}:
+        transaction_query = transaction_query.filter(kind=kind_filter)
+    if parsed_from:
+        transaction_query = transaction_query.filter(date__gte=parsed_from)
+    if parsed_to:
+        transaction_query = transaction_query.filter(date__lte=parsed_to)
+    transactions = list(transaction_query[:50])
+    for transaction in transactions:
+        transaction.display_amount = convert_currency(transaction.amount, currency, rates)
+
+    accounts = list(Account.objects.filter(owner=request.user))
+    transfer_items = list(
+        Transfer.objects.filter(owner=request.user)
+        .select_related("source", "destination", "savings_goal")[:8]
+    )
+    # Aggregate account activity in batches so dashboard query count stays flat as accounts grow.
+    account_ids = [account.pk for account in accounts]
+    activity = {
+        row["account"]: row
+        for row in Transaction.objects.filter(
+            owner=request.user, account_id__in=account_ids, date__lte=today
+        ).values("account").annotate(
+            income=Sum("amount", filter=Q(kind=Transaction.Kind.INCOME)),
+            expenses=Sum("amount", filter=Q(kind=Transaction.Kind.EXPENSE)),
+        )
+    }
+    sent_by_account = dict(
+        Transfer.objects.filter(
+            owner=request.user, source_id__in=account_ids, date__lte=today
+        ).values_list("source_id").annotate(total=Sum("amount"))
+    )
+    received_by_account = dict(
+        Transfer.objects.filter(
+            owner=request.user, destination_id__in=account_ids, date__lte=today
+        ).values_list("destination_id").annotate(total=Sum("amount"))
+    )
+    zero = Decimal("0.00")
+    for account in accounts:
+        posted = activity.get(account.pk, {})
+        account_income = posted.get("income") or zero
+        account_expenses = posted.get("expenses") or zero
+        sent = sent_by_account.get(account.pk) or zero
+        received = received_by_account.get(account.pk) or zero
+        # Cards and loans represent amounts owed, so their activity increases liabilities.
+        if account.kind in {Account.Kind.CARD, Account.Kind.LOAN}:
+            balance = account.opening_balance + account_expenses - account_income + sent - received
+        else:
+            balance = account.opening_balance + account_income - account_expenses - sent + received
+        account.balance = balance
+        account.display_balance = convert_currency(balance, account.currency, rates)
+        account.currency_symbol = CURRENCIES.get(account.currency, "$")
+    for transfer in transfer_items:
+        transfer.display_amount = convert_currency(transfer.amount, currency, rates)
+
+    goal_contributions = Transfer.objects.filter(owner=request.user, savings_goal__isnull=False)
+    if period_start:
+        goal_contributions = goal_contributions.filter(date__gte=period_start, date__lte=period_end)
+    contributions_by_goal = {
+        row["savings_goal_id"]: row["total"]
+        for row in goal_contributions.values("savings_goal_id").annotate(total=Sum("amount"))
+    }
+    goals = list(SavingsGoal.objects.filter(owner=request.user))
+    for goal in goals:
+        goal.display_saved = convert_currency(goal.saved, currency, rates)
+        goal.display_target = convert_currency(goal.target, currency, rates)
+        goal.period_contributions = convert_currency(
+            contributions_by_goal.get(goal.pk, Decimal("0.00")), currency, rates
+        )
+        goal.monthly_needed = None
+        if goal.target_date and goal.target > goal.saved:
+            months_left = max(1, (goal.target_date.year - today.year) * 12 + goal.target_date.month - today.month)
+            goal.monthly_needed = convert_currency(
+                (goal.target - goal.saved) / months_left, currency, rates
+            )
+        goal.past_due = bool(goal.target_date and goal.target_date < today and goal.saved < goal.target)
+
+    recurring_items = list(RecurringPayment.objects.filter(owner=request.user))
+    for item in recurring_items:
+        item.display_amount = convert_currency(item.amount, currency, rates)
+        item.due_soon = item.next_date <= today + timedelta(days=7)
+        if item.due_soon:
+            reminders.append(
+                {
+                    "kind": "notice",
+                    "message": f"{item.name} is due {item.next_date.strftime('%b %d').replace(' 0', ' ')}.",
+                }
+            )
+
+    all_planned_items = list(
+        PlannedTransaction.objects.filter(owner=request.user, date__gte=today)
+        .select_related("account")
+    )
+    planned_items = all_planned_items[:50]
+    for item in planned_items:
+        item.display_amount = convert_currency(item.amount, currency, rates)
+
+    # Match chart granularity to the selected range; all-time data is grouped yearly below.
+    if period == "day":
+        chart_buckets = [(period_start, period_end, period_start.strftime("%b %d"))]
+    elif period == "week":
+        chart_buckets = [
+            (period_start + timedelta(days=offset), period_start + timedelta(days=offset),
+             (period_start + timedelta(days=offset)).strftime("%a"))
+            for offset in range(7)
+        ]
+    elif period == "month":
+        chart_buckets = []
+        bucket_start = period_start
+        while bucket_start <= period_end:
+            bucket_end = min(bucket_start + timedelta(days=6), period_end)
+            chart_buckets.append((bucket_start, bucket_end, f"Week {len(chart_buckets) + 1}"))
+            bucket_start = bucket_end + timedelta(days=1)
+    elif period in {"quarter", "year"}:
+        chart_buckets = []
+        bucket_start = period_start
+        while bucket_start <= period_end:
+            next_month = date(bucket_start.year + (bucket_start.month == 12), bucket_start.month % 12 + 1, 1)
+            bucket_end = next_month - timedelta(days=1)
+            chart_buckets.append((bucket_start, bucket_end, bucket_start.strftime("%b %Y")))
+            bucket_start = next_month
+    else:
+        chart_buckets = []
+
+    month_series = []
+    if period == "all":
+        # Group all recorded dates by year without issuing one query per year.
+        yearly_data = Transaction.objects.filter(owner=request.user).annotate(
+            year=ExtractYear("date")
+        ).values("year").annotate(
+            income=Sum("amount", filter=Q(kind=Transaction.Kind.INCOME)),
+            expenses=Sum("amount", filter=Q(kind=Transaction.Kind.EXPENSE)),
+        ).order_by("year")
+        for row in yearly_data:
+            year_income = row["income"] or Decimal("0")
+            year_expenses = row["expenses"] or Decimal("0")
+            month_series.append({
+                "label": str(row["year"]),
+                "income": convert_currency(year_income, currency, rates),
+                "expenses": convert_currency(year_expenses, currency, rates),
+                "net": convert_currency(year_income - year_expenses, currency, rates),
+            })
+    else:
+        for bucket_start, bucket_end, bucket_label in chart_buckets:
+            bucket_data = Transaction.objects.filter(
+                owner=request.user, date__gte=bucket_start, date__lte=bucket_end
+            ).aggregate(
+                income=Sum("amount", filter=Q(kind=Transaction.Kind.INCOME)),
+                expenses=Sum("amount", filter=Q(kind=Transaction.Kind.EXPENSE)),
+            )
+            month_series.append({
+                "label": bucket_label,
+                "income": convert_currency(bucket_data["income"] or Decimal("0"), currency, rates),
+                "expenses": convert_currency(bucket_data["expenses"] or Decimal("0"), currency, rates),
+                "net": convert_currency((bucket_data["income"] or Decimal("0")) - (bucket_data["expenses"] or Decimal("0")), currency, rates),
+            })
+    monthly_chart_scale = max(
+        (max(item["income"], item["expenses"]) for item in month_series),
+        default=Decimal("0"),
+    )
+    for item in month_series:
+        item["income_chart_height"] = (
+            float(item["income"] / monthly_chart_scale * 100) if monthly_chart_scale else 0
+        )
+        item["expenses_chart_height"] = (
+            float(item["expenses"] / monthly_chart_scale * 100) if monthly_chart_scale else 0
+        )
+    category_report = [
+        {"category": row["category"], "amount": convert_currency(row["total"], currency, rates)}
+        for row in period_transactions.filter(kind=Transaction.Kind.EXPENSE)
+        .values("category").annotate(total=Sum("amount")).order_by("-total")
+    ]
+    category_colors = [
+        "#71a282", "#8a9fc1", "#d4a36a", "#7dabb0",
+        "#ce8c8c", "#a48cc2", "#d78c68", "#a1a99d",
+    ]
+    category_total = sum((item["amount"] for item in category_report), Decimal("0"))
+    pie_angle = -90.0
+    category_chart_scale = max(
+        (item["amount"] for item in category_report), default=Decimal("0")
+    )
+    for index, item in enumerate(category_report):
+        item["chart_width"] = (
+            float(item["amount"] / category_chart_scale * 100) if category_chart_scale else 0
+        )
+        item["chart_color"] = category_colors[index % len(category_colors)]
+        item["pie_full_circle"] = len(category_report) == 1
+        item["share_percent"] = (
+            float(item["amount"] / category_total * 100) if category_total else 0
+        )
+        if len(category_report) > 1 and category_total:
+            sweep = float(item["amount"] / category_total) * 360
+            end_angle = pie_angle + sweep
+            start_x = 120 + 100 * math.cos(math.radians(pie_angle))
+            start_y = 120 + 100 * math.sin(math.radians(pie_angle))
+            end_x = 120 + 100 * math.cos(math.radians(end_angle))
+            end_y = 120 + 100 * math.sin(math.radians(end_angle))
+            large_arc = 1 if sweep > 180 else 0
+            item["pie_path"] = (
+                f"M 120 120 L {start_x:.3f} {start_y:.3f} "
+                f"A 100 100 0 {large_arc} 1 {end_x:.3f} {end_y:.3f} Z"
+            )
+            pie_angle = end_angle
+    net_worth = Decimal("0.00")
+    for account in accounts:
+        net_worth += -account.balance if account.kind in {Account.Kind.CARD, Account.Kind.LOAN} else account.balance
+
+    forecast_series = []
+    forecast_end = today + timedelta(days=30)
+    projected_30_day_net = Decimal("0.00")
+    projected_balance = net_worth
+    for offset in range(12):
+        month_index = today.year * 12 + today.month - 1 + offset
+        year, month = month_index // 12, month_index % 12 + 1
+        month_start = date(year, month, 1)
+        month_end = date(year, month, calendar.monthrange(year, month)[1])
+        period_start = max(today, month_start)
+        flow = Decimal("0.00")
+        for item in recurring_items:
+            due = item.next_date
+            while due < period_start:
+                due = next_occurrence(due, item.frequency)
+            while due <= month_end:
+                flow += item.amount if item.kind == Transaction.Kind.INCOME else -item.amount
+                if due <= forecast_end:
+                    projected_30_day_net += (
+                        item.amount if item.kind == Transaction.Kind.INCOME else -item.amount
+                    )
+                due = next_occurrence(due, item.frequency)
+        planned_for_period = [
+            item for item in all_planned_items if period_start <= item.date <= month_end
+        ]
+        for item in planned_for_period:
+            flow += item.amount if item.kind == Transaction.Kind.INCOME else -item.amount
+            if item.date <= forecast_end:
+                projected_30_day_net += (
+                    item.amount if item.kind == Transaction.Kind.INCOME else -item.amount
+                )
+        projected_balance += flow
+        forecast_series.append(
+            {
+                "label": date(year, month, 1).strftime("%b %Y"),
+                "recurring_and_planned_net": convert_currency(flow, currency, rates),
+                "projected_net_worth": convert_currency(projected_balance, currency, rates),
+            }
+        )
+    forecast_values = [item["projected_net_worth"] for item in forecast_series]
+    forecast_min = min(forecast_values, default=Decimal("0"))
+    forecast_max = max(forecast_values, default=Decimal("0"))
+    forecast_span = forecast_max - forecast_min
+    for index, item in enumerate(forecast_series):
+        item["chart_x"] = round(40 + index * 640 / max(len(forecast_series) - 1, 1), 2)
+        item["chart_y"] = round(
+            220 - float((item["projected_net_worth"] - forecast_min) / forecast_span * 180)
+            if forecast_span else 130,
+            2,
+        )
+        flow = item["recurring_and_planned_net"]
+        item["flow_chart_height"] = (
+            float(abs(flow) / max((abs(row["recurring_and_planned_net"]) for row in forecast_series), default=Decimal("0")) * 100)
+            if any(row["recurring_and_planned_net"] for row in forecast_series) else 0
+        )
+        item["flow_is_positive"] = flow >= 0
+
+    NetWorthSnapshot.objects.update_or_create(
+        owner=request.user,
+        date=today,
+        defaults={"amount": net_worth},
+    )
+    net_worth_history = [
+        {
+            "date": snapshot.date,
+            "amount": convert_currency(snapshot.amount, currency, rates),
+        }
+        for snapshot in NetWorthSnapshot.objects.filter(
+            owner=request.user, date__gte=today - timedelta(days=365)
+        )
+    ]
+    history_count = len(net_worth_history)
+    if history_count > 30:
+        sample_indices = sorted({round(index * (history_count - 1) / 29) for index in range(30)})
+        net_worth_chart = [net_worth_history[index] for index in sample_indices]
+    else:
+        net_worth_chart = net_worth_history
+    history_values = [item["amount"] for item in net_worth_chart]
+    history_min = min(history_values, default=Decimal("0"))
+    history_max = max(history_values, default=Decimal("0"))
+    history_span = history_max - history_min
+    for index, item in enumerate(net_worth_chart):
+        item["chart_x"] = round(40 + index * 640 / max(len(net_worth_chart) - 1, 1), 2)
+        item["chart_y"] = round(
+            220 - float((item["amount"] - history_min) / history_span * 180)
+            if history_span else 130,
+            2,
+        )
+
+    existing_categories = set(Budget.objects.filter(owner=request.user).values_list("category", flat=True))
+    available_categories = [
+        value for value, _ in EXPENSE_CATEGORY_CHOICES if value not in existing_categories
+    ]
+    context = {
+        "today": today,
+        "period": period,
+        "period_date": period_date,
+        "period_start": period_start,
+        "period_end": period_end,
+        "period_label": period_label,
+        "period_choices": PERIOD_CHOICES,
+        "currency": currency,
+        "currency_symbol": CURRENCIES.get(currency, "$"),
+        "currencies": CURRENCIES.items(),
+        "fx_source": fx_source,
+        "fx_effective_date": fx_effective_date,
+        "rates": rates,
+        "income": convert_currency(income, currency, rates),
+        "expenses": convert_currency(expenses, currency, rates),
+        "net_cash_flow": convert_currency(income - expenses, currency, rates),
+        "transactions": transactions,
+        "search": search,
+        "kind_filter": kind_filter,
+        "date_from": date_from,
+        "date_to": date_to,
+        "accounts": accounts,
+        "transfer_items": transfer_items,
+        "account_form": account_form or AccountForm(initial={"opening_balance": Decimal("0.00"), "currency": currency}),
+        "transfer_form": transfer_form or TransferForm(initial={"date": today, "currency": currency}, user=request.user),
+        "budget_items": budget_items,
+        "goals": goals,
+        "recurring_items": recurring_items,
+        "planned_items": planned_items,
+        "month_series": month_series,
+        "category_report": category_report,
+        "forecast_series": forecast_series,
+        "forecast_range_min": forecast_min,
+        "forecast_range_max": forecast_max,
+        "net_worth_history": net_worth_history,
+        "net_worth_chart": net_worth_chart,
+        "history_range_min": history_min,
+        "history_range_max": history_max,
+        "net_worth": convert_currency(net_worth, currency, rates),
+        "unassigned_transaction_count": Transaction.objects.filter(owner=request.user, account__isnull=True).count(),
+        "projected_30_day_net": convert_currency(projected_30_day_net, currency, rates),
+        "reminders": reminders,
+        "available_categories": available_categories,
+        "transaction_form": transaction_form or TransactionForm(initial={"date": today, "currency": currency}, user=request.user),
+        "budget_form": budget_form or BudgetForm(available_categories=available_categories),
+        "goal_form": goal_form or SavingsGoalForm(initial={"saved": Decimal("0.00")}),
+        "recurring_form": recurring_form or RecurringPaymentForm(initial={"next_date": today, "currency": currency}, user=request.user),
+        "planned_form": planned_form or PlannedTransactionForm(initial={"date": today, "currency": currency}, user=request.user),
+        "savings_form": savings_form or AddSavingsForm(
+            user=request.user, initial={"date": today, "currency": currency}
+        ),
+        "open_form": open_form,
+        "savings_goal_id": savings_goal_id,
+        "active_page": _current_page(request),
+        "page_title": PAGE_TITLES[_current_page(request)],
+    }
+    return render(request, PAGE_TEMPLATES[_current_page(request)], context)

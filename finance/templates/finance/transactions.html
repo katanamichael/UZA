@@ -1,0 +1,78 @@
+{% extends "finance/base.html" %}
+{% load humanize %}
+
+{% block title %}Transactions — Ledgerly{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div>
+    <p class="eyebrow">YOUR MONEY MOVING</p>
+    <h1>Transactions</h1>
+    <p class="welcome-copy">Add, search, and review your income and spending.</p>
+  </div>
+  <button class="button button-dark" type="button" data-open-form="transaction-form"><span aria-hidden="true">＋</span> Add transaction</button>
+</section>
+
+<section class="panel transactions-panel">
+  <div class="section-heading">
+    <div><p class="eyebrow">LEDGER</p><h2>All transactions</h2></div>
+    <a class="text-button" href="{% url 'finance:export_transactions' %}">Export CSV</a>
+  </div>
+  <form class="transaction-filters" method="get" action="{% url 'finance:transactions' %}">
+    <select name="period" aria-label="Filter by period">{% for value, label in period_choices %}<option value="{{ value }}" {% if period == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    {% if period != "all" %}<input type="date" name="period_date" value="{{ period_date|date:'Y-m-d' }}" aria-label="Date within period">{% endif %}
+    <input type="search" name="q" value="{{ search }}" placeholder="Search description, category, or account" aria-label="Search transactions">
+    <select name="kind" aria-label="Filter by type"><option value="">All types</option><option value="income" {% if kind_filter == 'income' %}selected{% endif %}>Income</option><option value="expense" {% if kind_filter == 'expense' %}selected{% endif %}>Expense</option></select>
+    <input type="date" name="date_from" value="{{ date_from }}" aria-label="From date">
+    <input type="date" name="date_to" value="{{ date_to }}" aria-label="To date">
+    <button class="text-button" type="submit">Filter</button>
+    <a class="text-button" href="{% url 'finance:transactions' %}?period=all">Clear</a>
+  </form>
+
+  <form class="inline-form {% if open_form != 'transaction-form' %}hidden{% endif %}" id="transaction-form" method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="transaction">
+    {% if transaction_form.instance.pk %}<input type="hidden" name="item_id" value="{{ transaction_form.instance.pk }}">{% endif %}
+    {% if transaction_form.errors %}<div class="form-errors" role="alert">Please correct the highlighted fields.</div>{% endif %}
+    <div class="form-grid">
+      <label for="{{ transaction_form.description.id_for_label }}">Description{{ transaction_form.description }}</label>
+      <label for="{{ transaction_form.amount.id_for_label }}">Amount ({{ currency }}){{ transaction_form.amount }}</label>
+      <label for="{{ transaction_form.kind.id_for_label }}">Type{{ transaction_form.kind }}</label>
+      <label for="{{ transaction_form.category.id_for_label }}">Category{{ transaction_form.category }}</label>
+      <label for="{{ transaction_form.date.id_for_label }}">Date{{ transaction_form.date }}</label>
+      <label for="{{ transaction_form.account.id_for_label }}">Account{{ transaction_form.account }}</label>
+      <label for="{{ transaction_form.currency.id_for_label }}">Transaction currency{{ transaction_form.currency }}</label>
+    </div>
+    {% for field in transaction_form %}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}
+    <div class="form-actions"><button class="button button-dark button-small" type="submit">{% if transaction_form.instance.pk %}Update transaction{% else %}Save transaction{% endif %}</button><button class="text-button cancel-form" type="button">Cancel</button></div>
+  </form>
+
+  <form class="csv-import" method="post" enctype="multipart/form-data">
+    {% csrf_token %}<input type="hidden" name="action" value="import_csv">
+    <label>Import CSV ({{ currency }} amounts)<input type="file" name="file" accept=".csv,text/csv" required></label>
+    <button class="text-button" type="submit">Import</button>
+  </form>
+
+  {% if transactions %}
+  <div class="transaction-list">
+    {% for transaction in transactions %}
+    <article class="transaction-row">
+      <span class="transaction-symbol {% if transaction.kind == 'income' %}income{% else %}expense{% endif %}" aria-hidden="true">{% if transaction.kind == 'income' %}↓{% else %}↗{% endif %}</span>
+      <div>
+        <p class="transaction-name">{{ transaction.description }}</p>
+        <p class="transaction-meta">{{ transaction.category }} · {{ transaction.date|date:"M j" }}</p>
+      </div>
+      <div class="transaction-right">
+        <a class="transaction-delete" href="?edit_transaction={{ transaction.pk }}#transaction-form">Edit</a>
+        <p class="transaction-amount {% if transaction.kind == 'income' %}income{% endif %}">{% if transaction.kind == 'income' %}+{% else %}−{% endif %}{{ currency_symbol }}{{ transaction.display_amount|floatformat:2|intcomma }}</p>
+        <form method="post" class="delete-form">
+          {% csrf_token %}<input type="hidden" name="action" value="delete_transaction"><input type="hidden" name="item_id" value="{{ transaction.pk }}">
+          <button class="transaction-delete" type="submit">Delete</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state"><span aria-hidden="true">↕</span><strong>No transactions yet</strong><p>Add your first income or expense to see your cash flow.</p><button class="text-button" type="button" data-open-form="transaction-form">＋ Add your first transaction</button></div>
+  {% endif %}
+</section>
+{% endblock %}

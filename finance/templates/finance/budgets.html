@@ -1,0 +1,52 @@
+{% extends "finance/base.html" %}
+{% load humanize %}
+
+{% block title %}Budgets — Ledgerly{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div>
+    <p class="eyebrow">SPEND WITH INTENTION</p>
+    <h1>Budgets</h1>
+    <p class="welcome-copy">Set category limits and keep track of what remains.</p>
+  </div>
+  {% if available_categories %}<button class="button button-dark" type="button" data-open-form="budget-form"><span aria-hidden="true">＋</span> Add budget</button>{% endif %}
+</section>
+
+{% include "finance/period_filter.html" %}
+
+<section class="panel budgets-panel">
+  <div class="section-heading"><div><p class="eyebrow">MONTHLY PLAN</p><h2>Budget categories</h2></div></div>
+  <p class="summary-foot">Categorized expense transactions count toward budgets. Income and transfers to savings do not. Positive unspent amounts roll over to the next month.</p>
+  {% if available_categories %}
+  <form class="compact-form {% if open_form != 'budget-form' %}hidden{% endif %}" id="budget-form" method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="budget">
+    {% if budget_form.errors %}<div class="form-errors" role="alert">Please correct the highlighted fields.</div>{% endif %}
+    <label for="{{ budget_form.category.id_for_label }}">Category{{ budget_form.category }}</label>
+    <label for="{{ budget_form.monthly_limit.id_for_label }}">Monthly limit ({{ currency }}){{ budget_form.monthly_limit }}</label>
+    {% for field in budget_form %}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}
+    <div class="form-actions"><button class="button button-dark button-small" type="submit">Save budget</button><button class="text-button cancel-form" type="button">Cancel</button></div>
+  </form>
+  {% endif %}
+  {% if budget_items %}
+  <div class="budget-list">
+    {% for item in budget_items %}
+    <article class="budget-item">
+      <div class="budget-title-line">
+        <span class="budget-category"><i class="category-dot" data-category="{{ item.budget.category }}"></i>{{ item.budget.category }}</span>
+        <span class="budget-controls">
+          <span class="budget-limit">Limit {{ currency_symbol }}{{ item.display_limit|floatformat:2|intcomma }}</span>
+          <form method="post" class="delete-form">{% csrf_token %}<input type="hidden" name="action" value="delete_budget"><input type="hidden" name="item_id" value="{{ item.budget.pk }}"><button class="delete-button" type="submit" aria-label="Delete {{ item.budget.category }} budget">×</button></form>
+        </span>
+      </div>
+      <div class="progress-track" role="progressbar" aria-label="{{ item.budget.category }} budget used" aria-valuenow="{{ item.percentage|floatformat:0 }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill {% if item.over_budget %}over-budget{% endif %}" style="width:{{ item.percentage }}%"></div></div>
+      <div class="budget-amount-line"><strong>{{ currency_symbol }}{{ item.spent|floatformat:2|intcomma }} spent this month{% if item.over_budget %} · over budget{% endif %}</strong><span>{{ currency_symbol }}{{ item.remaining|floatformat:2|intcomma }} left</span></div>
+      <p class="summary-foot">{{ currency_symbol }}{{ item.period_spent|floatformat:2|intcomma }} spent during {{ period_label }}</p>
+      {% if item.rollover %}<p class="budget-rollover">{{ currency_symbol }}{{ item.rollover|floatformat:2|intcomma }} rolled over · {{ currency_symbol }}{{ item.available|floatformat:2|intcomma }} available</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state compact-empty"><span aria-hidden="true">▤</span><strong>No budgets yet</strong><p>Set a monthly limit for a category to start tracking it.</p>{% if available_categories %}<button class="text-button" type="button" data-open-form="budget-form">＋ Create a budget</button>{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}
