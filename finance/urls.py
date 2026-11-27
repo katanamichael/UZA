@@ -17,5 +17,7 @@ urlpatterns = [
     path("reports/", views.dashboard, name="reports"),
     path("backups/", views.dashboard, name="backups"),
     path("transactions/export.csv", views.export_transactions, name="export_transactions"),
+    path("export/pdf/", views.export_pdf, name="export_pdf"),
+    path("export/excel/", views.export_excel, name="export_excel"),
     path("backup/export.json", views.export_backup, name="export_backup"),
 ]

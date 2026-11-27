@@ -5,15 +5,24 @@
 <section class="welcome-row">
   <div>
     <p class="eyebrow">KEEP A COPY</p>
-    <h1>Backups</h1>
-    <p class="welcome-copy">Export your finance data or restore it from a previous Ledgerly backup.</p>
+    <h1>Backups &amp; Exports</h1>
+    <p class="welcome-copy">Download a readable report or save a complete, restorable copy of your Ledgerly data.</p>
   </div>
 </section>
 
 <section class="panel backup-panel">
-  <div class="section-heading"><div><p class="eyebrow">PORTABLE AND PRIVATE</p><h2>Backup and restore</h2></div></div>
-  <p class="summary-foot">The full JSON backup includes accounts, transactions, transfers, budgets, goals, recurring and planned items, and net-worth history.</p>
-  <a class="button button-dark button-small" href="{% url 'finance:export_backup' %}">Download full JSON backup</a>
+  <div class="section-heading"><div><p class="eyebrow">PORTABLE AND PRIVATE</p><h2>Export your finance data</h2></div></div>
+  <p class="summary-foot">PDF is designed for reading and printing. Excel includes separate sheets for accounts, transactions, transfers, budgets, savings goals, recurring and planned items, and net-worth history. Stored amounts are shown in USD, with original transaction amounts and currencies where available.</p>
+  <div class="form-actions">
+    <a class="button button-dark button-small" href="{% url 'finance:export_pdf' %}">Download PDF</a>
+    <a class="button button-dark button-small" href="{% url 'finance:export_excel' %}">Download Excel</a>
+  </div>
+</section>
+
+<section class="panel backup-panel">
+  <div class="section-heading"><div><p class="eyebrow">RESTORE YOUR DATA</p><h2>JSON backup and restore</h2></div></div>
+  <p class="summary-foot">JSON is the complete backup format for restoring your data. Reports in PDF and Excel are for viewing and analysis and cannot be restored.</p>
+  <a class="button button-small" href="{% url 'finance:export_backup' %}">Download JSON backup</a>
   <form class="compact-form backup-restore-form" method="post" enctype="multipart/form-data">
     {% csrf_token %}<input type="hidden" name="action" value="restore_backup">
     <label>Restore JSON backup<input class="form-control" type="file" name="file" accept="application/json,.json" required></label>

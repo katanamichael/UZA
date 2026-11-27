@@ -1,4 +1,5 @@
 import json
+from io import BytesIO
 from decimal import Decimal
 from datetime import datetime, timedelta
 
@@ -6,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
+from openpyxl import load_workbook
 from unittest.mock import patch
 
 from .currency import MANUAL_RATES, get_exchange_rates
@@ -50,6 +52,39 @@ class DashboardTests(TestCase):
         self.assertContains(response, "No transactions yet")
         self.assertContains(response, "$0.00")
 
+    def test_finance_sections_have_separate_pages(self):
+        pages = {
+            "/": ("Overview", "Financial position"),
+            "/transactions/": ("Transactions", "All transactions"),
+            "/budgets/": ("Budgets", "Budget categories"),
+            "/savings-goals/": ("Savings goals", "Goal progress"),
+            "/reports/": ("Reports", "Cash flow"),
+            "/backups/": ("Backups", "JSON backup and restore"),
+        }
+
+        for path, (title, heading) in pages.items():
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, title)
+                self.assertContains(response, heading)
+
+    def test_transactions_page_defaults_to_all_history(self):
+        old_date = timezone.localdate().replace(year=timezone.localdate().year - 1)
+        Transaction.objects.create(
+            owner=self.user,
+            description="Older transaction",
+            amount=Decimal("12.00"),
+            kind=Transaction.Kind.EXPENSE,
+            category="Other",
+            date=old_date,
+        )
+
+        response = self.client.get("/transactions/")
+
+        self.assertEqual(response.context["period"], "all")
+        self.assertContains(response, "Older transaction")
+
     def test_kenyan_shilling_currency_can_be_selected(self):
         response = self.client.post("/", {"action": "set_currency", "currency": "KES"})
 
@@ -63,7 +98,7 @@ class DashboardTests(TestCase):
         today = timezone.localdate()
         self.client.post("/", {"action": "set_currency", "currency": "KES"})
         self.client.post(
-            "/",
+            "/transactions/",
             {
                 "action": "transaction",
                 "description": "Groceries",
@@ -74,7 +109,7 @@ class DashboardTests(TestCase):
             },
         )
         self.client.post(
-            "/",
+            "/transactions/",
             {
                 "action": "transaction",
                 "description": "Pay",
@@ -84,9 +119,9 @@ class DashboardTests(TestCase):
                 "date": today.isoformat(),
             },
         )
-        self.client.post("/", {"action": "budget", "category": "Food", "monthly_limit": "12900"})
+        self.client.post("/budgets/", {"action": "budget", "category": "Food", "monthly_limit": "12900"})
         self.client.post(
-            "/",
+            "/savings-goals/",
             {"action": "goal", "name": "Emergency fund", "target": "129000", "saved": "25800"},
         )
         self.client.post(
@@ -105,7 +140,7 @@ class DashboardTests(TestCase):
         source = Account.objects.create(owner=self.user, name="Checking")
         destination = Account.objects.create(owner=self.user, name="Savings")
         self.client.post(
-            "/",
+            "/savings-goals/",
             {
                 "action": "add_savings",
                 "goal_id": goal.pk,
@@ -117,6 +152,9 @@ class DashboardTests(TestCase):
             },
         )
 
+        transaction_response = self.client.get("/transactions/")
+        budget_response = self.client.get("/budgets/")
+        goal_response = self.client.get("/savings-goals/")
         response = self.client.get("/")
 
         self.assertEqual(
@@ -127,18 +165,17 @@ class DashboardTests(TestCase):
         self.assertEqual(SavingsGoal.objects.get().target, Decimal("1000.00"))
         self.assertEqual(SavingsGoal.objects.get().saved, Decimal("210.00"))
         self.assertEqual(RecurringPayment.objects.get().amount, Decimal("5.00"))
-        self.assertContains(response, "KSh1,290.00")
-        self.assertContains(response, "KSh2,580.00")
-        self.assertContains(response, "KSh1,290.00")
-        self.assertContains(response, "KSh12,900.00")
-        self.assertContains(response, "KSh27,090.00")
-        self.assertContains(response, "KSh129,000.00")
+        self.assertContains(transaction_response, "KSh1,290.00")
+        self.assertContains(transaction_response, "KSh2,580.00")
+        self.assertContains(budget_response, "KSh12,900.00")
+        self.assertContains(goal_response, "KSh27,090.00")
+        self.assertContains(goal_response, "KSh129,000.00")
         self.assertContains(response, "KSh645.00")
 
     def test_transaction_updates_monthly_summary(self):
         today = timezone.localdate()
         self.client.post(
-            "/",
+            "/transactions/",
             {
                 "action": "transaction",
                 "description": "Monthly pay",
@@ -149,7 +186,7 @@ class DashboardTests(TestCase):
             },
         )
         self.client.post(
-            "/",
+            "/transactions/",
             {
                 "action": "transaction",
                 "description": "Groceries",
@@ -169,8 +206,8 @@ class DashboardTests(TestCase):
 
     def test_budget_goal_and_recurring_item_are_persisted(self):
         today = timezone.localdate()
-        self.client.post("/", {"action": "budget", "category": "Food", "monthly_limit": "300.00"})
-        self.client.post("/", {"action": "goal", "name": "Rainy day", "target": "1000", "saved": "125"})
+        self.client.post("/budgets/", {"action": "budget", "category": "Food", "monthly_limit": "300.00"})
+        self.client.post("/savings-goals/", {"action": "goal", "name": "Rainy day", "target": "1000", "saved": "125"})
         self.client.post(
             "/",
             {
@@ -185,16 +222,17 @@ class DashboardTests(TestCase):
         )
 
         response = self.client.get("/")
+        goals_response = self.client.get("/savings-goals/")
 
         self.assertEqual(Budget.objects.get().monthly_limit, Decimal("300.00"))
         self.assertEqual(SavingsGoal.objects.get().saved, Decimal("125.00"))
         self.assertEqual(RecurringPayment.objects.get().name, "Internet")
-        self.assertContains(response, "Rainy day")
+        self.assertContains(goals_response, "Rainy day")
         self.assertContains(response, "Internet")
 
     def test_invalid_transaction_is_not_saved(self):
         response = self.client.post(
-            "/",
+            "/transactions/",
             {
                 "action": "transaction",
                 "description": "Invalid expense",
@@ -213,7 +251,7 @@ class DashboardTests(TestCase):
         Budget.objects.create(owner=self.user, category="Food", monthly_limit=Decimal("300.00"))
 
         response = self.client.post(
-            "/",
+            "/budgets/",
             {"action": "budget", "category": "Food", "monthly_limit": "400.00"},
         )
 
@@ -233,7 +271,7 @@ class DashboardTests(TestCase):
         Budget.objects.create(owner=self.user, category="Food", monthly_limit=Decimal("100.00"))
 
         response = self.client.post(
-            "/",
+            "/savings-goals/",
             {
                 "action": "add_savings",
                 "goal_id": goal.pk,
@@ -247,7 +285,7 @@ class DashboardTests(TestCase):
 
         goal.refresh_from_db()
         self.assertEqual(goal.saved, Decimal("150.00"))
-        self.assertRedirects(response, "/")
+        self.assertRedirects(response, "/savings-goals/")
         contribution = Transfer.objects.get(savings_goal=goal)
         self.assertEqual(contribution.amount, Decimal("25.00"))
         dashboard = self.client.get("/")
@@ -260,7 +298,7 @@ class DashboardTests(TestCase):
     def test_expense_transaction_reduces_budget_remaining(self):
         Budget.objects.create(owner=self.user, category="Food", monthly_limit=Decimal("100.00"))
         self.client.post(
-            "/",
+            "/transactions/",
             {
                 "action": "transaction",
                 "description": "Groceries",
@@ -376,6 +414,78 @@ class DashboardTests(TestCase):
         self.assertEqual(restored.account.name, "Everyday")
         self.assertEqual(Transfer.objects.get(owner=self.user).savings_goal.name, "Emergency fund")
         self.assertEqual(backup["format"], "ledgerly-backup")
+
+    def test_excel_export_includes_user_data_and_keeps_formula_like_text_literal(self):
+        account = Account.objects.create(owner=self.user, name="Everyday")
+        Transaction.objects.create(
+            owner=self.user,
+            account=account,
+            description="=1+1",
+            amount=Decimal("25.50"),
+            original_amount=Decimal("25.50"),
+            kind=Transaction.Kind.EXPENSE,
+            category="Food",
+            date=timezone.localdate(),
+        )
+        other_user = get_user_model().objects.create_user(username="other-ledgerly-user")
+        Transaction.objects.create(
+            owner=other_user,
+            description="Private transaction",
+            amount=Decimal("99.00"),
+            kind=Transaction.Kind.EXPENSE,
+            category="Other",
+            date=timezone.localdate(),
+        )
+
+        response = self.client.get("/export/excel/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response["Content-Type"],
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        workbook = load_workbook(BytesIO(response.content), data_only=False)
+        self.assertEqual(
+            workbook.sheetnames,
+            [
+                "Summary", "Accounts", "Transactions", "Transfers", "Budgets",
+                "Savings Goals", "Recurring Items", "Planned Transactions",
+                "Net Worth History",
+            ],
+        )
+        description = workbook["Transactions"]["C2"]
+        self.assertEqual(description.value, "=1+1")
+        self.assertEqual(description.data_type, "s")
+        self.assertEqual(workbook["Transactions"]["G2"].value, Decimal("25.50"))
+        self.assertNotIn(
+            "Private transaction",
+            [cell.value for row in workbook["Transactions"].iter_rows() for cell in row],
+        )
+
+    def test_pdf_export_returns_pdf_and_backup_page_keeps_json_restore(self):
+        account = Account.objects.create(owner=self.user, name="Everyday")
+        Transaction.objects.create(
+            owner=self.user,
+            account=account,
+            description="Rent <June>",
+            amount=Decimal("125.00"),
+            kind=Transaction.Kind.EXPENSE,
+            category="Housing",
+            date=timezone.localdate(),
+        )
+
+        response = self.client.get("/export/pdf/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn('filename="ledgerly-finances.pdf"', response["Content-Disposition"])
+        self.assertTrue(response.content.startswith(b"%PDF-"))
+
+        backup_page = self.client.get("/backups/")
+        self.assertContains(backup_page, "Download PDF")
+        self.assertContains(backup_page, "Download Excel")
+        self.assertContains(backup_page, "Download JSON backup")
+        self.assertContains(backup_page, "Restore JSON backup")
 
     def test_invalid_backup_record_does_not_replace_existing_data(self):
         Account.objects.create(owner=self.user, name="Keep this", kind=Account.Kind.BANK)

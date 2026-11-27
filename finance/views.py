@@ -4,7 +4,8 @@ import json
 import math
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from io import TextIOWrapper
+from io import BytesIO, TextIOWrapper
+from xml.sax.saxutils import escape
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -19,6 +20,15 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .forms import (
     AccountForm,
@@ -145,6 +155,419 @@ def export_transactions(request):
     writer.writerow(["date", "description", "amount", "kind", "category", "account", f"currency ({currency})"])
     for item in Transaction.objects.filter(owner=request.user).select_related("account"):
         writer.writerow([item.date.isoformat(), item.description, convert_currency(item.amount, currency), item.kind, item.category, item.account.name if item.account else "", currency])
+    return response
+
+
+def _finance_export_data(user):
+    return {
+        "accounts": list(Account.objects.filter(owner=user).order_by("name")),
+        "transactions": list(
+            Transaction.objects.filter(owner=user)
+            .select_related("account")
+            .order_by("date", "pk")
+        ),
+        "transfers": list(
+            Transfer.objects.filter(owner=user)
+            .select_related("source", "destination", "savings_goal")
+            .order_by("date", "pk")
+        ),
+        "budgets": list(Budget.objects.filter(owner=user).order_by("category")),
+        "goals": list(SavingsGoal.objects.filter(owner=user).order_by("pk")),
+        "recurring_items": list(
+            RecurringPayment.objects.filter(owner=user)
+            .select_related("account")
+            .order_by("next_date", "pk")
+        ),
+        "planned_transactions": list(
+            PlannedTransaction.objects.filter(owner=user)
+            .select_related("account")
+            .order_by("date", "pk")
+        ),
+        "net_worth_snapshots": list(
+            NetWorthSnapshot.objects.filter(owner=user).order_by("date", "pk")
+        ),
+    }
+
+
+def _excel_cell_value(cell, value):
+    cell.value = value
+    if isinstance(value, str):
+        cell.data_type = "s"
+    elif isinstance(value, Decimal):
+        cell.number_format = '#,##0.00;[Red]-#,##0.00'
+    elif isinstance(value, (date, datetime)):
+        cell.number_format = "yyyy-mm-dd"
+
+
+def _write_excel_sheet(workbook, title, headers, rows):
+    sheet = workbook.create_sheet(title)
+    sheet.freeze_panes = "A2"
+    for row_index, row in enumerate([headers, *rows], start=1):
+        for column_index, value in enumerate(row, start=1):
+            _excel_cell_value(sheet.cell(row=row_index, column=column_index), value)
+    header_fill = PatternFill(fill_type="solid", fgColor="183B2C")
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = header_fill
+    sheet.auto_filter.ref = sheet.dimensions
+    for column_index, column_cells in enumerate(sheet.columns, start=1):
+        max_length = max(
+            (len(str(cell.value)) for cell in column_cells if cell.value is not None),
+            default=10,
+        )
+        sheet.column_dimensions[get_column_letter(column_index)].width = min(
+            max(max_length + 2, 12), 42
+        )
+    return sheet
+
+
+@login_required
+def export_excel(request):
+    data = _finance_export_data(request.user)
+    output = BytesIO()
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    workbook.properties.creator = "Ledgerly"
+    workbook.properties.title = "Ledgerly Finance Export"
+
+    income = sum(
+        (item.amount for item in data["transactions"] if item.kind == Transaction.Kind.INCOME),
+        Decimal("0.00"),
+    )
+    expenses = sum(
+        (item.amount for item in data["transactions"] if item.kind == Transaction.Kind.EXPENSE),
+        Decimal("0.00"),
+    )
+    summary = workbook.create_sheet("Summary")
+    summary_rows = [
+        ("Generated", timezone.localtime().replace(microsecond=0).isoformat()),
+        ("Base currency", "USD"),
+        ("Total income (USD)", income),
+        ("Total expenses (USD)", expenses),
+        ("Net cash flow (USD)", income - expenses),
+        ("Accounts", len(data["accounts"])),
+        ("Transactions", len(data["transactions"])),
+        ("Transfers", len(data["transfers"])),
+        ("Budgets", len(data["budgets"])),
+        ("Savings goals", len(data["goals"])),
+        ("Recurring items", len(data["recurring_items"])),
+        ("Planned transactions", len(data["planned_transactions"])),
+        ("Net-worth snapshots", len(data["net_worth_snapshots"])),
+    ]
+    for row_index, row in enumerate([("Ledgerly Finance Export", ""), *summary_rows], start=1):
+        for column_index, value in enumerate(row, start=1):
+            _excel_cell_value(summary.cell(row=row_index, column=column_index), value)
+    summary["A1"].font = Font(bold=True, size=16, color="183B2C")
+    summary.column_dimensions["A"].width = 30
+    summary.column_dimensions["B"].width = 36
+
+    _write_excel_sheet(
+        workbook,
+        "Accounts",
+        ("ID", "Name", "Type", "Currency", "Opening balance (USD)"),
+        (
+            (item.pk, item.name, item.get_kind_display(), item.currency, item.opening_balance)
+            for item in data["accounts"]
+        ),
+    )
+    _write_excel_sheet(
+        workbook,
+        "Transactions",
+        ("ID", "Date", "Description", "Type", "Category", "Account", "Amount (USD)", "Original amount", "Currency", "USD per currency unit"),
+        (
+            (
+                item.pk, item.date, item.description, item.get_kind_display(),
+                item.category, item.account.name if item.account else "",
+                item.amount,
+                item.original_amount if item.original_amount is not None else item.amount,
+                item.currency,
+                item.exchange_rate,
+            )
+            for item in data["transactions"]
+        ),
+    )
+    _write_excel_sheet(
+        workbook,
+        "Transfers",
+        ("ID", "Date", "Source account", "Destination account", "Savings goal", "Amount (USD)", "Original amount", "Currency", "USD per currency unit"),
+        (
+            (
+                item.pk, item.date, item.source.name, item.destination.name,
+                item.savings_goal.name if item.savings_goal else "",
+                item.amount,
+                item.original_amount if item.original_amount is not None else item.amount,
+                item.currency,
+                item.exchange_rate,
+            )
+            for item in data["transfers"]
+        ),
+    )
+    _write_excel_sheet(
+        workbook,
+        "Budgets",
+        ("ID", "Category", "Monthly limit (USD)", "Created"),
+        (
+            (item.pk, item.category, item.monthly_limit, timezone.localtime(item.created_at).date())
+            for item in data["budgets"]
+        ),
+    )
+    _write_excel_sheet(
+        workbook,
+        "Savings Goals",
+        ("ID", "Name", "Target (USD)", "Saved (USD)", "Target date"),
+        ((item.pk, item.name, item.target, item.saved, item.target_date) for item in data["goals"]),
+    )
+    _write_excel_sheet(
+        workbook,
+        "Recurring Items",
+        ("ID", "Name", "Type", "Category", "Account", "Amount (USD)", "Original amount", "Currency", "USD per currency unit", "Frequency", "Next date"),
+        (
+            (
+                item.pk, item.name, item.get_kind_display(), item.category,
+                item.account.name if item.account else "", item.amount,
+                item.original_amount if item.original_amount is not None else item.amount,
+                item.currency, item.exchange_rate, item.get_frequency_display(),
+                item.next_date,
+            )
+            for item in data["recurring_items"]
+        ),
+    )
+    _write_excel_sheet(
+        workbook,
+        "Planned Transactions",
+        ("ID", "Date", "Description", "Type", "Category", "Account", "Amount (USD)", "Original amount", "Currency", "USD per currency unit"),
+        (
+            (
+                item.pk, item.date, item.description, item.get_kind_display(),
+                item.category, item.account.name if item.account else "",
+                item.amount,
+                item.original_amount if item.original_amount is not None else item.amount,
+                item.currency, item.exchange_rate,
+            )
+            for item in data["planned_transactions"]
+        ),
+    )
+    _write_excel_sheet(
+        workbook,
+        "Net Worth History",
+        ("Date", "Net worth (USD)"),
+        ((item.date, item.amount) for item in data["net_worth_snapshots"]),
+    )
+    workbook.save(output)
+    response = HttpResponse(
+        output.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = 'attachment; filename="ledgerly-finances.xlsx"'
+    return response
+
+
+def _pdf_cell(value, style):
+    text = "" if value is None else str(value)
+    return Paragraph(escape(text), style)
+
+
+def _pdf_section(story, styles, title, headers, rows, widths):
+    story.append(Paragraph(escape(title), styles["Heading2"]))
+    rows = list(rows)
+    if not rows:
+        story.append(Paragraph("No records.", styles["BodyText"]))
+        story.append(Spacer(1, 5 * mm))
+        return
+    cell_style = styles["LedgerCell"]
+    table_data = [[_pdf_cell(value, styles["LedgerHeader"]) for value in headers]]
+    table_data.extend(
+        [[_pdf_cell(value, cell_style) for value in row] for row in rows]
+    )
+    table = LongTable(table_data, colWidths=widths, repeatRows=1, splitByRow=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#183b2c")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#dce3dc")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f5f7f4")]),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(table)
+    story.append(Spacer(1, 6 * mm))
+
+
+@login_required
+def export_pdf(request):
+    data = _finance_export_data(request.user)
+    output = BytesIO()
+    document = SimpleDocTemplate(
+        output,
+        pagesize=landscape(A4),
+        rightMargin=12 * mm,
+        leftMargin=12 * mm,
+        topMargin=12 * mm,
+        bottomMargin=12 * mm,
+        title="Ledgerly Finance Report",
+        author="Ledgerly",
+    )
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="LedgerCell",
+        parent=styles["BodyText"],
+        fontName="Helvetica",
+        fontSize=7,
+        leading=8.5,
+        spaceAfter=0,
+    ))
+    styles.add(ParagraphStyle(
+        name="LedgerHeader",
+        parent=styles["LedgerCell"],
+        fontName="Helvetica-Bold",
+        textColor=colors.white,
+    ))
+    styles["Title"].alignment = TA_CENTER
+    styles["Title"].textColor = colors.HexColor("#183b2c")
+
+    income = sum(
+        (item.amount for item in data["transactions"] if item.kind == Transaction.Kind.INCOME),
+        Decimal("0.00"),
+    )
+    expenses = sum(
+        (item.amount for item in data["transactions"] if item.kind == Transaction.Kind.EXPENSE),
+        Decimal("0.00"),
+    )
+    story = [
+        Paragraph("Ledgerly Finance Report", styles["Title"]),
+        Spacer(1, 2 * mm),
+        Paragraph(
+            f"Generated {escape(timezone.localtime().strftime('%Y-%m-%d %H:%M'))}. "
+            "Stored financial amounts are shown in USD; original transaction amounts and currencies are included where available.",
+            styles["BodyText"],
+        ),
+        Spacer(1, 5 * mm),
+    ]
+    summary = Table(
+        [
+            ["Summary", "Amount / count"],
+            ["Total income (USD)", f"{income:,.2f}"],
+            ["Total expenses (USD)", f"{expenses:,.2f}"],
+            ["Net cash flow (USD)", f"{income - expenses:,.2f}"],
+            ["Transactions", str(len(data["transactions"]))],
+            ["Accounts", str(len(data["accounts"]))],
+            ["Transfers", str(len(data["transfers"]))],
+        ],
+        colWidths=[60 * mm, 45 * mm],
+    )
+    summary.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#183b2c")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#dce3dc")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f5f7f4")]),
+        ("PADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.extend([summary, Spacer(1, 7 * mm)])
+
+    _pdf_section(
+        story, styles, "Accounts",
+        ("ID", "Name", "Type", "Currency", "Opening balance (USD)"),
+        (
+            (item.pk, item.name, item.get_kind_display(), item.currency, f"{item.opening_balance:,.2f}")
+            for item in data["accounts"]
+        ),
+        (15 * mm, 65 * mm, 45 * mm, 30 * mm, 45 * mm),
+    )
+    _pdf_section(
+        story, styles, "Transactions",
+        ("ID", "Date", "Description", "Type", "Category", "Account", "Amount (USD)", "Original", "Currency"),
+        (
+            (
+                item.pk, item.date.isoformat(), item.description, item.get_kind_display(),
+                item.category, item.account.name if item.account else "",
+                f"{item.amount:,.2f}",
+                f"{item.original_amount if item.original_amount is not None else item.amount:,.2f}",
+                item.currency,
+            )
+            for item in data["transactions"]
+        ),
+        (10 * mm, 22 * mm, 48 * mm, 22 * mm, 32 * mm, 40 * mm, 28 * mm, 28 * mm, 18 * mm),
+    )
+    _pdf_section(
+        story, styles, "Transfers",
+        ("ID", "Date", "From", "To", "Savings goal", "Amount (USD)", "Original", "Currency"),
+        (
+            (
+                item.pk, item.date.isoformat(), item.source.name, item.destination.name,
+                item.savings_goal.name if item.savings_goal else "",
+                f"{item.amount:,.2f}",
+                f"{item.original_amount if item.original_amount is not None else item.amount:,.2f}",
+                item.currency,
+            )
+            for item in data["transfers"]
+        ),
+        (10 * mm, 22 * mm, 42 * mm, 42 * mm, 42 * mm, 28 * mm, 28 * mm, 18 * mm),
+    )
+    _pdf_section(
+        story, styles, "Budgets",
+        ("ID", "Category", "Monthly limit (USD)", "Created"),
+        (
+            (
+                item.pk, item.category, f"{item.monthly_limit:,.2f}",
+                timezone.localtime(item.created_at).date().isoformat(),
+            )
+            for item in data["budgets"]
+        ),
+        (15 * mm, 60 * mm, 55 * mm, 35 * mm),
+    )
+    _pdf_section(
+        story, styles, "Savings Goals",
+        ("ID", "Name", "Target (USD)", "Saved (USD)", "Target date"),
+        (
+            (
+                item.pk, item.name, f"{item.target:,.2f}", f"{item.saved:,.2f}",
+                item.target_date.isoformat() if item.target_date else "",
+            )
+            for item in data["goals"]
+        ),
+        (15 * mm, 70 * mm, 45 * mm, 45 * mm, 35 * mm),
+    )
+    _pdf_section(
+        story, styles, "Recurring Items",
+        ("ID", "Name", "Type", "Category", "Account", "Amount (USD)", "Original amount", "Currency", "Frequency", "Next date"),
+        (
+            (
+                item.pk, item.name, item.get_kind_display(), item.category,
+                item.account.name if item.account else "", f"{item.amount:,.2f}",
+                f"{item.original_amount if item.original_amount is not None else item.amount:,.2f}",
+                item.currency,
+                item.get_frequency_display(), item.next_date.isoformat(),
+            )
+            for item in data["recurring_items"]
+        ),
+        (10 * mm, 40 * mm, 22 * mm, 30 * mm, 37 * mm, 28 * mm, 27 * mm, 18 * mm, 25 * mm, 24 * mm),
+    )
+    _pdf_section(
+        story, styles, "Planned Transactions",
+        ("ID", "Date", "Description", "Type", "Category", "Account", "Amount (USD)", "Original amount", "Currency"),
+        (
+            (
+                item.pk, item.date.isoformat(), item.description, item.get_kind_display(),
+                item.category, item.account.name if item.account else "",
+                f"{item.amount:,.2f}",
+                f"{item.original_amount if item.original_amount is not None else item.amount:,.2f}",
+                item.currency,
+            )
+            for item in data["planned_transactions"]
+        ),
+        (10 * mm, 22 * mm, 48 * mm, 20 * mm, 30 * mm, 38 * mm, 28 * mm, 27 * mm, 18 * mm),
+    )
+    _pdf_section(
+        story, styles, "Net Worth History",
+        ("Date", "Net worth (USD)"),
+        ((item.date.isoformat(), f"{item.amount:,.2f}") for item in data["net_worth_snapshots"]),
+        (45 * mm, 55 * mm),
+    )
+    document.build(story)
+    response = HttpResponse(output.getvalue(), content_type="application/pdf")
+    response["Content-Disposition"] = 'attachment; filename="ledgerly-finances.pdf"'
     return response
 
 
@@ -765,9 +1188,7 @@ def render_dashboard(
 ):
     rates, fx_source, fx_effective_date = get_exchange_rates()
     requested_period = request.GET.get("period")
-    if requested_period is None and _current_page(request) == "transactions" and (
-        request.GET.get("date_from") or request.GET.get("date_to")
-    ):
+    if requested_period is None and _current_page(request) == "transactions":
         requested_period = "all"
     requested_period = requested_period or "month"
     period = requested_period if requested_period in dict(PERIOD_CHOICES) else "month"
