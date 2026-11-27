@@ -23,3 +23,4 @@ Transactions can be edited, searched, filtered by type and date, and imported or
 Run checks with `python manage.py check` and the test suite with `python manage.py test`.
 
 The first registered user claims any existing finance records with no owner; later users see only their own records. The app does not connect to banks, so balances and transactions require manual entry or CSV import. Configure `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and HTTPS cookie/proxy settings before production deployment. JSON backups contain personal financial data; store them securely.
+[![Architecture diagram of katanamichael/uza](https://gitdiagram.com/katanamichael/uza/diagram.png)](https://gitdiagram.com/katanamichael/uza?utm_source=readme&utm_medium=picture)
