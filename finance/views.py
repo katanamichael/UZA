@@ -42,6 +42,7 @@ from .forms import (
 )
 from .models import (
     Account,
+    AuditLog,
     Budget,
     CURRENCY_CHOICES,
     EXPENSE_CATEGORY_CHOICES,
@@ -53,6 +54,7 @@ from .models import (
     Transfer,
 )
 from .currency import MANUAL_RATES, get_exchange_rates, usd_per_unit
+from .audit import create_audit_log, model_changes, model_values, present_audit_logs
 
 
 CURRENCIES = {
@@ -66,6 +68,7 @@ PAGE_TEMPLATES = {
     "savings_goals": "finance/savings_goals.html",
     "reports": "finance/reports.html",
     "backups": "finance/backups.html",
+    "audit_log": "finance/audit_log.html",
 }
 
 PAGE_TITLES = {
@@ -75,6 +78,7 @@ PAGE_TITLES = {
     "savings_goals": "Savings goals",
     "reports": "Reports",
     "backups": "Backups",
+    "audit_log": "Activity",
 }
 
 CENT = Decimal("0.01")
@@ -117,6 +121,23 @@ def _current_page(request):
 
 def _redirect_current_page(request):
     return redirect(f"finance:{_current_page(request)}")
+
+
+@login_required
+def audit_log(request):
+    logs = AuditLog.objects.filter(owner=request.user).select_related("actor")[:200]
+    rates, fx_source, fx_effective_date = get_exchange_rates()
+    return render(
+        request,
+        "finance/audit_log.html",
+        {
+            "audit_logs": present_audit_logs(logs, request.user),
+            "active_page": "audit_log",
+            "page_title": "Activity",
+            "fx_source": fx_source,
+            "fx_effective_date": fx_effective_date,
+        },
+    )
 
 
 def convert_currency(amount, currency, rates=None):
@@ -877,6 +898,13 @@ def dashboard(request):
             selected = request.POST.get("currency")
             if selected in CURRENCIES:
                 request.session["currency"] = selected
+                create_audit_log(
+                    request,
+                    "update",
+                    "Preference",
+                    "Display currency changed",
+                    {"currency": {"before": currency, "after": selected}},
+                )
             else:
                 messages.error(request, "Choose a supported currency.")
             return _redirect_current_page(request)
@@ -892,6 +920,13 @@ def dashboard(request):
                 try:
                     payload = json.loads(upload.read().decode("utf-8"))
                     restore_backup(request.user, payload)
+                    create_audit_log(
+                        request,
+                        "restore",
+                        "Backup",
+                        "Finance data restored from JSON backup",
+                        owner=request.user,
+                    )
                     backed_up_currency = payload.get("currency")
                     if backed_up_currency in CURRENCIES:
                         request.session["currency"] = backed_up_currency
@@ -910,6 +945,7 @@ def dashboard(request):
         if action == "transaction":
             item_id = request.POST.get("item_id")
             instance = get_object_or_404(Transaction, pk=item_id, owner=request.user) if item_id else None
+            before_values = model_values(instance) if instance else None
             stored_amount = instance.amount if instance else None
             stored_original_amount = instance.original_amount if instance else None
             stored_exchange_rate = instance.exchange_rate if instance else None
@@ -937,6 +973,14 @@ def dashboard(request):
                 transaction.currency = input_currency
                 transaction.owner = request.user
                 transaction.save()
+                create_audit_log(
+                    request,
+                    "update" if item_id else "create",
+                    "Transaction",
+                    f"{transaction.description}",
+                    model_changes(before_values, model_values(transaction)),
+                    object_id=transaction.pk,
+                )
                 messages.success(request, "Transaction updated." if item_id else "Transaction added.")
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, transaction_form=form, open_form="transaction-form")
@@ -985,6 +1029,14 @@ def dashboard(request):
                             )
                             entry.owner = request.user
                             entry.save()
+                            create_audit_log(
+                                request,
+                                "import",
+                                "Transaction",
+                                f"{entry.description}",
+                                {"source": {"before": None, "after": "CSV import"}},
+                                object_id=entry.pk,
+                            )
                             imported += 1
                     messages.success(request, f"Imported {imported} transaction(s). Amounts were read in {file_currency}.")
                 except (ValueError, UnicodeDecodeError, csv.Error) as error:
@@ -1000,6 +1052,14 @@ def dashboard(request):
                 )
                 account.owner = request.user
                 account.save()
+                create_audit_log(
+                    request,
+                    "create",
+                    "Account",
+                    account.name,
+                    model_changes(None, model_values(account)),
+                    object_id=account.pk,
+                )
                 messages.success(request, "Account added.")
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, account_form=form, open_form="account-form")
@@ -1017,6 +1077,14 @@ def dashboard(request):
                 )
                 transfer.owner = request.user
                 transfer.save()
+                create_audit_log(
+                    request,
+                    "create",
+                    "Transfer",
+                    f"{transfer.source.name} → {transfer.destination.name}",
+                    model_changes(None, model_values(transfer)),
+                    object_id=transfer.pk,
+                )
                 messages.success(request, "Transfer recorded.")
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, transfer_form=form, open_form="transfer-form")
@@ -1033,6 +1101,14 @@ def dashboard(request):
                 )
                 budget.owner = request.user
                 budget.save()
+                create_audit_log(
+                    request,
+                    "create",
+                    "Budget",
+                    f"{budget.category} budget",
+                    model_changes(None, model_values(budget)),
+                    object_id=budget.pk,
+                )
                 messages.success(request, "Monthly budget added.")
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, budget_form=form, open_form="budget-form")
@@ -1044,6 +1120,14 @@ def dashboard(request):
                 goal.saved = to_base_currency(form.cleaned_data["saved"], currency)
                 goal.owner = request.user
                 goal.save()
+                create_audit_log(
+                    request,
+                    "create",
+                    "Savings goal",
+                    goal.name,
+                    model_changes(None, model_values(goal)),
+                    object_id=goal.pk,
+                )
                 messages.success(request, "Savings goal created.")
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, goal_form=form, open_form="goal-form")
@@ -1061,6 +1145,14 @@ def dashboard(request):
                 )
                 recurring.owner = request.user
                 recurring.save()
+                create_audit_log(
+                    request,
+                    "create",
+                    "Recurring item",
+                    recurring.name,
+                    model_changes(None, model_values(recurring)),
+                    object_id=recurring.pk,
+                )
                 messages.success(request, "Recurring item added.")
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, recurring_form=form, open_form="recurring-form")
@@ -1078,6 +1170,14 @@ def dashboard(request):
                 )
                 planned.owner = request.user
                 planned.save()
+                create_audit_log(
+                    request,
+                    "create",
+                    "Planned transaction",
+                    planned.description,
+                    model_changes(None, model_values(planned)),
+                    object_id=planned.pk,
+                )
                 messages.success(request, "Planned transaction added.")
                 return _redirect_current_page(request)
             return render_dashboard(
@@ -1085,8 +1185,9 @@ def dashboard(request):
             )
         if action == "record_recurring":
             item = get_object_or_404(RecurringPayment, pk=request.POST.get("item_id"), owner=request.user)
+            recurring_before = model_values(item)
             with db_transaction.atomic():
-                Transaction.objects.create(
+                transaction = Transaction.objects.create(
                     description=item.name[:60], amount=item.amount, kind=item.kind,
                     category=item.category, date=today, account=item.account,
                     owner=request.user, currency=item.currency,
@@ -1094,14 +1195,33 @@ def dashboard(request):
                 )
                 item.next_date = next_occurrence(max(item.next_date, today), item.frequency)
                 item.save(update_fields=["next_date"])
+            create_audit_log(
+                request,
+                "update",
+                "Recurring item",
+                f"{item.name} next date updated",
+                model_changes(recurring_before, model_values(item)),
+                object_id=item.pk,
+            )
+            create_audit_log(
+                request,
+                "create",
+                "Transaction",
+                f"{transaction.description} from recurring item",
+                model_changes(None, model_values(transaction)),
+                object_id=transaction.pk,
+            )
             messages.success(request, f"{item.name} recorded as a transaction.")
             return _redirect_current_page(request)
         if action == "record_planned_transaction":
             item = get_object_or_404(
                 PlannedTransaction, pk=request.POST.get("item_id"), owner=request.user
             )
+            planned_before = model_values(item)
+            planned_id = item.pk
+            planned_description = item.description
             with db_transaction.atomic():
-                Transaction.objects.create(
+                transaction = Transaction.objects.create(
                     description=item.description,
                     amount=item.amount,
                     kind=item.kind,
@@ -1114,6 +1234,22 @@ def dashboard(request):
                     exchange_rate=item.exchange_rate,
                 )
                 item.delete()
+            create_audit_log(
+                request,
+                "delete",
+                "Planned transaction",
+                planned_description,
+                model_changes(planned_before, None),
+                object_id=planned_id,
+            )
+            create_audit_log(
+                request,
+                "create",
+                "Transaction",
+                f"{transaction.description} from planned transaction",
+                model_changes(None, model_values(transaction)),
+                object_id=transaction.pk,
+            )
             messages.success(request, f"{item.description} recorded as a transaction.")
             return _redirect_current_page(request)
         if action == "add_savings":
@@ -1139,6 +1275,14 @@ def dashboard(request):
                     transfer.save()
                     goal.saved += transfer.amount
                     goal.save(update_fields=["saved"])
+                create_audit_log(
+                    request,
+                    "create",
+                    "Savings transfer",
+                    f"{original_amount} added to {goal.name}",
+                    model_changes(None, model_values(transfer)),
+                    object_id=transfer.pk,
+                )
                 messages.success(request, f"Savings added to {goal.name}.")
                 return _redirect_current_page(request)
             return render_dashboard(
@@ -1154,15 +1298,26 @@ def dashboard(request):
             "delete_recurring", "delete_planned_transaction",
         }:
             delete_map = {
-                "delete_transaction": (Transaction, "Transaction deleted."),
-                "delete_budget": (Budget, "Budget deleted."),
-                "delete_goal": (SavingsGoal, "Savings goal deleted."),
-                "delete_recurring": (RecurringPayment, "Recurring item deleted."),
-                "delete_planned_transaction": (PlannedTransaction, "Planned transaction deleted."),
+                "delete_transaction": (Transaction, "Transaction", "Transaction deleted."),
+                "delete_budget": (Budget, "Budget", "Budget deleted."),
+                "delete_goal": (SavingsGoal, "Savings goal", "Savings goal deleted."),
+                "delete_recurring": (RecurringPayment, "Recurring item", "Recurring item deleted."),
+                "delete_planned_transaction": (PlannedTransaction, "Planned transaction", "Planned transaction deleted."),
             }
-            model, success_message = delete_map[action]
+            model, object_type, success_message = delete_map[action]
             item = get_object_or_404(model, pk=request.POST.get("item_id"), owner=request.user)
+            before_values = model_values(item)
+            item_id = item.pk
+            description = getattr(item, "description", None) or getattr(item, "name", None) or getattr(item, "category", object_type)
             item.delete()
+            create_audit_log(
+                request,
+                "delete",
+                object_type,
+                str(description),
+                model_changes(before_values, None),
+                object_id=item_id,
+            )
             messages.success(request, success_message)
             return _redirect_current_page(request)
         messages.error(request, "That action is not available.")

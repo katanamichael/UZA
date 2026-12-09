@@ -176,6 +176,22 @@ h2 { margin-bottom: 0; font-size: 15px; font-weight: 700; letter-spacing: -.35px
 .transaction-amount.income { color: var(--green); }
 .transaction-delete { padding: 2px 0 2px 8px; border: 0; background: transparent; color: #a5ada7; font-size: 9px; }
 .transaction-delete:hover { color: #bb5c49; }
+.audit-log-list { display: grid; }
+.audit-log-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 18px 0; border-top: 1px solid #f0f2ef; }
+.audit-log-row:first-child { border-top: 0; }
+.audit-log-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: #8eaf74; color: #fff; font-size: 14px; font-weight: 700; }
+.audit-log-description { margin: 0 0 5px; font-size: 13px; }
+.audit-log-description strong { font-weight: 700; }
+.audit-log-description span { color: #66886f; }
+.audit-log-detail { margin: 0; color: #283b30; font-size: 15px; font-weight: 600; }
+.audit-log-details { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.audit-log-details span { padding: 6px 9px; border-radius: 6px; background: #f5f7f4; color: #59665e; font-size: 12px; }
+.audit-log-details strong { color: #35483c; }
+.audit-log-time { color: #89938d; font-size: 11px; white-space: nowrap; }
+@media (max-width: 700px) {
+  .audit-log-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .audit-log-time { grid-column: 2; }
+}
 .budget-item { padding: 13px 0 12px; border-top: 1px solid #f0f2ef; }
 .budget-title-line, .budget-amount-line, .goal-title-line, .recurring-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .budget-title-line { margin-bottom: 8px; }

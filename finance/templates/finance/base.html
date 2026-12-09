@@ -24,6 +24,7 @@
           <a class="nav-link {% if active_page == 'savings_goals' %}active{% endif %}" href="{% url 'finance:savings_goals' %}"><span aria-hidden="true">◎</span> Savings goals</a>
           <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="{% url 'finance:reports' %}"><span aria-hidden="true">↗</span> Reports</a>
           <a class="nav-link {% if active_page == 'backups' %}active{% endif %}" href="{% url 'finance:backups' %}"><span aria-hidden="true">⇧</span> Backups</a>
+          <a class="nav-link {% if active_page == 'audit_log' %}active{% endif %}" href="{% url 'finance:audit_log' %}"><span aria-hidden="true">◷</span> Activity</a>
           <a class="nav-link" href="{% url 'finance:dashboard' %}#accounts"><span aria-hidden="true">$</span> Accounts</a>
           <a class="nav-link" href="{% url 'finance:dashboard' %}#recurring"><span aria-hidden="true">⟳</span> Recurring</a>
         </nav>

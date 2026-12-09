@@ -13,6 +13,7 @@ from unittest.mock import patch
 from .currency import MANUAL_RATES, get_exchange_rates
 from .models import (
     Account,
+    AuditLog,
     Budget,
     NetWorthSnapshot,
     PlannedTransaction,
@@ -51,6 +52,39 @@ class DashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "No transactions yet")
         self.assertContains(response, "$0.00")
+
+    def test_transaction_change_appears_in_audit_log(self):
+        today = timezone.localdate()
+        response = self.client.post(
+            "/transactions/",
+            {
+                "action": "transaction",
+                "description": "SALARY",
+                "amount": "27000.00",
+                "kind": "income",
+                "category": "Salary",
+                "date": today.isoformat(),
+                "currency": "KES",
+            },
+        )
+        self.assertRedirects(response, "/transactions/")
+
+        log = AuditLog.objects.filter(owner=self.user, object_type="Transaction").first()
+        self.assertIsNotNone(log)
+        self.assertEqual(log.action, AuditLog.Action.CREATE)
+
+        response = self.client.get("/activity/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "SALARY")
+        self.assertContains(response, "Recent activity")
+        self.assertContains(response, "added income")
+        self.assertContains(response, "Amount:")
+        self.assertContains(response, "KES 27,000")
+        self.assertContains(response, "Salary")
+        self.assertContains(response, "Not assigned")
+        self.assertNotContains(response, "209.30")
+        self.assertNotContains(response, "Exchange_Rate")
+        self.assertNotContains(response, "Original_Amount")
 
     def test_finance_sections_have_separate_pages(self):
         pages = {

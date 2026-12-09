@@ -1,0 +1,45 @@
+{% extends "finance/base.html" %}
+
+{% block title %}Activity · Ledgerly{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div>
+    <p class="eyebrow">YOUR ACCOUNT</p>
+    <h1>Recent activity</h1>
+    <p class="welcome-copy">See what changed and when.</p>
+  </div>
+</section>
+
+<section class="panel audit-log-panel">
+  {% if audit_logs %}
+  <div class="audit-log-list">
+    {% for log in audit_logs %}
+    <article class="audit-log-row">
+      <span class="audit-log-icon" aria-hidden="true">{{ log.actor|first|upper }}</span>
+      <div class="audit-log-main">
+        <p class="audit-log-description">
+          <strong>{{ log.actor }}</strong>
+          <span>{{ log.action_text }}</span>
+        </p>
+        <p class="audit-log-detail">{{ log.title }}</p>
+        {% if log.details %}
+        <div class="audit-log-details">
+          {% for detail in log.details %}
+          <span><strong>{{ detail.label }}:</strong> {{ detail.value }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      <time class="audit-log-time" datetime="{{ log.created_at|date:'c' }}">{{ log.created_at|date:"M j, Y" }} at {{ log.created_at|time:"g:i A" }}</time>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span aria-hidden="true">◷</span>
+    <strong>Nothing to show yet</strong>
+    <p>Changes to your account will appear here.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

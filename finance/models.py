@@ -13,6 +13,7 @@ CATEGORY_CHOICES = [
     ("Shopping", "Shopping"),
     ("Entertainment", "Entertainment"),
     ("Salary", "Salary"),
+    ("Miscellinious", "Miscellinious"),        
     ("Other", "Other"),
 ]
 
@@ -237,3 +238,36 @@ class ActiveUserSession(models.Model):
     )
     session_key = models.CharField(max_length=40)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class AuditLog(models.Model):
+    class Action(models.TextChoices):
+        CREATE = "create", "Created"
+        UPDATE = "update", "Updated"
+        DELETE = "delete", "Deleted"
+        IMPORT = "import", "Imported"
+        RESTORE = "restore", "Restored"
+        LOGIN = "login", "Signed in"
+        LOGOUT = "logout", "Signed out"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="finance_audit_logs",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="finance_audit_actions",
+    )
+    action = models.CharField(max_length=12, choices=Action.choices)
+    object_type = models.CharField(max_length=40)
+    object_id = models.CharField(max_length=40, blank=True)
+    description = models.CharField(max_length=255)
+    changes = models.JSONField(default=dict, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
