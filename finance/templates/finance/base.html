@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f6f2">
     <title>{% block title %}Ledgerly — Personal finances{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'finance/styles.css' %}">
-    <script src="{% static 'finance/app.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'finance/styles.css' %}?v=20261209">
+    <script src="{% static 'finance/app.js' %}?v=20261209" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -24,6 +24,7 @@
           <a class="nav-link {% if active_page == 'savings_goals' %}active{% endif %}" href="{% url 'finance:savings_goals' %}"><span aria-hidden="true">◎</span> Savings goals</a>
           <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="{% url 'finance:reports' %}"><span aria-hidden="true">↗</span> Reports</a>
           <a class="nav-link {% if active_page == 'backups' %}active{% endif %}" href="{% url 'finance:backups' %}"><span aria-hidden="true">⇧</span> Backups</a>
+          <a class="nav-link {% if active_page == 'notifications' %}active{% endif %}" href="{% url 'finance:notifications' %}"><span aria-hidden="true">◎</span> Notifications</a>
           <a class="nav-link {% if active_page == 'audit_log' %}active{% endif %}" href="{% url 'finance:audit_log' %}"><span aria-hidden="true">◷</span> Activity</a>
           <a class="nav-link" href="{% url 'finance:dashboard' %}#accounts"><span aria-hidden="true">$</span> Accounts</a>
           <a class="nav-link" href="{% url 'finance:dashboard' %}#recurring"><span aria-hidden="true">⟳</span> Recurring</a>
@@ -40,6 +41,7 @@
         <header class="topbar">
           <a class="mobile-brand" href="{% url 'finance:dashboard' %}"><span class="brand-mark" aria-hidden="true">L</span> ledgerly</a>
           <div class="page-context"><span class="context-dot"></span> PERSONAL FINANCE <span class="context-divider">/</span> {{ page_title|upper }}</div>
+          <div class="topbar-actions">
           <form class="currency-picker" method="post">
             {% csrf_token %}
             <input type="hidden" name="action" value="set_currency">
@@ -53,7 +55,23 @@
             </label>
           </form>
           <form class="logout-form" method="post" action="{% url 'finance:logout' %}">{% csrf_token %}<span>{{ request.user.username }}</span><button class="text-button" type="submit">Sign out</button></form>
+          <button class="mobile-menu-button" type="button" data-mobile-menu aria-label="Open navigation" aria-controls="mobile-navigation">☰</button>
+          </div>
         </header>
+        <aside class="mobile-nav" id="mobile-navigation" aria-hidden="true" aria-label="Mobile navigation">
+          <div class="mobile-nav-header"><strong>Ledgerly</strong><button class="mobile-nav-close" type="button" data-mobile-menu-close aria-label="Close navigation">×</button></div>
+          <nav class="navigation">
+            <a class="nav-link" href="{% url 'finance:dashboard' %}"><span aria-hidden="true">◫</span> Overview</a>
+            <a class="nav-link" href="{% url 'finance:transactions' %}"><span aria-hidden="true">↕</span> Transactions</a>
+            <a class="nav-link" href="{% url 'finance:budgets' %}"><span aria-hidden="true">▤</span> Budgets</a>
+            <a class="nav-link" href="{% url 'finance:savings_goals' %}"><span aria-hidden="true">◎</span> Savings goals</a>
+            <a class="nav-link" href="{% url 'finance:reports' %}"><span aria-hidden="true">↗</span> Reports</a>
+            <a class="nav-link" href="{% url 'finance:backups' %}"><span aria-hidden="true">⇧</span> Backups</a>
+            <a class="nav-link" href="{% url 'finance:notifications' %}"><span aria-hidden="true">◎</span> Notifications</a>
+            <a class="nav-link" href="{% url 'finance:audit_log' %}"><span aria-hidden="true">◷</span> Activity</a>
+            <a class="nav-link" href="{% url 'finance:settings' %}"><span aria-hidden="true">⚙</span> Account settings</a>
+          </nav>
+        </aside>
 
         <div class="content-wrap">
           {% if messages %}

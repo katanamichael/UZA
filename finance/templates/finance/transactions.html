@@ -63,7 +63,7 @@
       <div class="transaction-right">
         <a class="transaction-delete" href="?edit_transaction={{ transaction.pk }}#transaction-form">Edit</a>
         <p class="transaction-amount {% if transaction.kind == 'income' %}income{% endif %}">{% if transaction.kind == 'income' %}+{% else %}−{% endif %}{{ currency_symbol }}{{ transaction.display_amount|floatformat:2|intcomma }}</p>
-        <form method="post" class="delete-form">
+        <form method="post" class="delete-form" data-confirm="Delete this transaction?">
           {% csrf_token %}<input type="hidden" name="action" value="delete_transaction"><input type="hidden" name="item_id" value="{{ transaction.pk }}">
           <button class="transaction-delete" type="submit">Delete</button>
         </form>

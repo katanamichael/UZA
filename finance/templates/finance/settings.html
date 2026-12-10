@@ -1,0 +1,36 @@
+{% extends "finance/base.html" %}
+
+{% block title %}Account settings · Ledgerly{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div><p class="eyebrow">PRIVATE AND SECURE</p><h1>Account settings</h1><p class="welcome-copy">Manage your sign-in and account data.</p></div>
+</section>
+
+<section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">PASSWORD</p><h2>Change password</h2></div></div>
+  <form class="compact-form" method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="change_password">
+    {% for field in password_form %}<label for="{{ field.id_for_label }}">{{ field.label }}{{ field }}</label>{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}
+    <div class="form-actions"><button class="button button-dark button-small" type="submit">Update password</button></div>
+  </form>
+</section>
+
+<section class="panel" style="margin-top:14px">
+  <div class="section-heading"><div><p class="eyebrow">RECOVERY</p><h2>Recovery email</h2></div></div>
+  <form class="compact-form" method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="update_email">
+    <label for="recovery-email">Email address<input class="form-control" id="recovery-email" type="email" name="email" value="{{ recovery_email }}" autocomplete="email" required></label>
+    <div class="form-actions"><button class="button button-dark button-small" type="submit">Update recovery email</button></div>
+  </form>
+</section>
+
+<section class="panel backup-panel" style="margin-top:14px">
+  <div class="section-heading"><div><p class="eyebrow">PERMANENT ACTION</p><h2>Delete account</h2></div></div>
+  <p class="summary-foot">This permanently removes your user account and all Ledgerly finance data. Download a JSON backup first if you want to keep a copy.</p>
+  <form method="post" data-confirm="Delete this account and all its finance data permanently?">
+    {% csrf_token %}<input type="hidden" name="action" value="delete_account">
+    <label class="confirm-restore"><input type="checkbox" name="confirm" value="yes" required> I understand this permanently deletes my account.</label>
+    <div class="form-actions"><button class="button button-dark button-small" type="submit">Delete account</button></div>
+  </form>
+</section>
+{% endblock %}

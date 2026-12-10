@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create account · Ledgerly</title><link rel="stylesheet" href="{% static 'finance/styles.css' %}"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create account · Ledgerly</title><link rel="stylesheet" href="{% static 'finance/styles.css' %}?v=20261209"><script src="{% static 'finance/app.js' %}?v=20261209" defer></script></head>
 <body class="auth-page"><main class="auth-card"><a class="brand" href="{% url 'finance:register' %}"><span class="brand-mark">L</span><span>ledgerly</span></a><h1>Create your account</h1><p class="welcome-copy">Your finance data will be private to your sign-in.</p>
 <form method="post">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 {% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}{{ field }}</label>{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% if field.help_text %}<p class="auth-help">{{ field.help_text|safe }}</p>{% endif %}{% endfor %}<button class="button button-dark" type="submit">Create account</button></form>

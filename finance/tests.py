@@ -4,9 +4,16 @@ from decimal import Decimal
 from datetime import datetime, timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core import mail
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from openpyxl import load_workbook
 from unittest.mock import patch
 
@@ -53,6 +60,103 @@ class DashboardTests(TestCase):
         self.assertContains(response, "No transactions yet")
         self.assertContains(response, "$0.00")
 
+    def test_account_can_be_edited_and_deleted(self):
+        account = Account.objects.create(
+            owner=self.user,
+            name="Checking",
+            kind=Account.Kind.BANK,
+            opening_balance=Decimal("100.00"),
+            currency="USD",
+        )
+        response = self.client.post(
+            "/",
+            {
+                "action": "account",
+                "item_id": account.pk,
+                "name": "Main checking",
+                "kind": Account.Kind.BANK,
+                "opening_balance": "250.00",
+                "currency": "USD",
+            },
+        )
+        self.assertRedirects(response, "/")
+        account.refresh_from_db()
+        self.assertEqual(account.name, "Main checking")
+        self.assertEqual(account.opening_balance, Decimal("250.00"))
+
+        response = self.client.post(
+            "/",
+            {"action": "delete_account", "item_id": account.pk},
+        )
+        self.assertRedirects(response, "/")
+        self.assertFalse(Account.objects.filter(pk=account.pk).exists())
+
+    def test_budget_can_be_edited(self):
+        budget = Budget.objects.create(
+            owner=self.user,
+            category="Food",
+            monthly_limit=Decimal("300.00"),
+        )
+        response = self.client.post(
+            "/budgets/",
+            {
+                "action": "budget",
+                "item_id": budget.pk,
+                "category": "Food",
+                "monthly_limit": "450.00",
+            },
+        )
+        self.assertRedirects(response, "/budgets/")
+        budget.refresh_from_db()
+        self.assertEqual(budget.monthly_limit, Decimal("450.00"))
+
+    def test_account_settings_can_change_password(self):
+        response = self.client.post(
+            "/settings/",
+            {
+                "action": "change_password",
+                "old_password": "test-password-12345",
+                "new_password1": "N!ewLedgerly2026",
+                "new_password2": "N!ewLedgerly2026",
+            },
+        )
+        self.assertRedirects(response, "/settings/")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("N!ewLedgerly2026"))
+
+    def test_password_reset_request_and_confirm_work(self):
+        self.user.email = "ledgerly-reset@example.com"
+        self.user.save(update_fields=["email"])
+
+        response = self.client.post(
+            reverse("finance:password_reset"),
+            {"email": self.user.email},
+        )
+        self.assertRedirects(response, reverse("finance:password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("reset", mail.outbox[0].subject.lower())
+
+        uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        token = default_token_generator.make_token(self.user)
+        confirm_url = reverse(
+            "finance:password_reset_confirm",
+            kwargs={"uidb64": uid, "token": token},
+        )
+        response = self.client.get(confirm_url)
+        self.assertEqual(response.status_code, 302)
+        set_password_url = response.url
+
+        response = self.client.post(
+            set_password_url,
+            {
+                "new_password1": "A7!qW#9mK2$vL5@nX",
+                "new_password2": "A7!qW#9mK2$vL5@nX",
+            },
+        )
+        self.assertRedirects(response, reverse("finance:password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("A7!qW#9mK2$vL5@nX"))
+
     def test_transaction_change_appears_in_audit_log(self):
         today = timezone.localdate()
         response = self.client.post(
@@ -94,6 +198,7 @@ class DashboardTests(TestCase):
             "/savings-goals/": ("Savings goals", "Goal progress"),
             "/reports/": ("Reports", "Cash flow"),
             "/backups/": ("Backups", "JSON backup and restore"),
+            "/notifications/": ("Notifications", "Budget alerts"),
         }
 
         for path, (title, heading) in pages.items():
@@ -581,6 +686,41 @@ class DashboardTests(TestCase):
 
         self.assertEqual(NetWorthSnapshot.objects.filter(owner=self.user).count(), 1)
 
+    def test_year_chart_aggregates_transactions_in_one_query(self):
+        today = timezone.localdate()
+        Transaction.objects.create(
+            owner=self.user,
+            description="January income",
+            amount=Decimal("100.00"),
+            kind=Transaction.Kind.INCOME,
+            category="Salary",
+            date=datetime(today.year, 1, 2).date(),
+        )
+        Transaction.objects.create(
+            owner=self.user,
+            description="January expense",
+            amount=Decimal("25.00"),
+            kind=Transaction.Kind.EXPENSE,
+            category="Food",
+            date=datetime(today.year, 1, 1).date(),
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                "/", {"period": "year", "period_date": today.isoformat()}
+            )
+
+        chart_queries = [
+            query["sql"]
+            for query in queries
+            if 'SELECT "finance_transaction"."date" AS "date"' in query["sql"]
+            and "GROUP BY 1" in query["sql"]
+        ]
+        self.assertEqual(len(chart_queries), 1)
+        january = response.context["month_series"][0]
+        self.assertEqual(january["income"], Decimal("100.00"))
+        self.assertEqual(january["expenses"], Decimal("25.00"))
+
     def test_planned_transaction_is_included_in_30_day_projection(self):
         PlannedTransaction.objects.create(
             owner=self.user,
@@ -595,7 +735,7 @@ class DashboardTests(TestCase):
 
         self.assertEqual(response.context["projected_30_day_net"], Decimal("-75.00"))
 
-    def test_dashboard_shows_due_soon_reminder(self):
+    def test_notifications_page_shows_due_soon_reminder(self):
         RecurringPayment.objects.create(
             owner=self.user,
             name="Internet",
@@ -606,10 +746,67 @@ class DashboardTests(TestCase):
             category="Utilities",
         )
 
-        response = self.client.get("/")
+        dashboard = self.client.get("/")
+        response = self.client.get("/notifications/")
 
+        self.assertNotContains(dashboard, "Internet is due")
         self.assertContains(response, "Internet is due")
-        self.assertTrue(any("Internet is due" in item["message"] for item in response.context["reminders"]))
+
+    def test_savings_plan_reminder_tracks_monthly_contributions(self):
+        goal = SavingsGoal.objects.create(
+            owner=self.user,
+            name="Emergency fund",
+            target=Decimal("1000.00"),
+            saved=Decimal("0.00"),
+            duration_months=10,
+            monthly_contribution=Decimal("100.00"),
+        )
+        source = Account.objects.create(owner=self.user, name="Checking")
+        destination = Account.objects.create(owner=self.user, name="Savings")
+        today = timezone.localdate()
+        Transfer.objects.create(
+            owner=self.user,
+            source=source,
+            destination=destination,
+            savings_goal=goal,
+            amount=Decimal("25.00"),
+            date=today,
+        )
+
+        response = self.client.get("/notifications/")
+
+        self.assertContains(response, "Emergency fund: monthly savings plan is behind.")
+        self.assertContains(response, "$25.00 of $100.00 contributed")
+        self.assertContains(response, "$75.00 remaining")
+
+        Transfer.objects.create(
+            owner=self.user,
+            source=source,
+            destination=destination,
+            savings_goal=goal,
+            amount=Decimal("75.00"),
+            date=today,
+        )
+        response = self.client.get("/notifications/")
+        self.assertNotContains(response, "Emergency fund: monthly savings plan is behind.")
+
+    def test_savings_goal_form_saves_duration_and_monthly_plan(self):
+        response = self.client.post(
+            "/savings-goals/",
+            {
+                "action": "goal",
+                "name": "Travel fund",
+                "target": "1200.00",
+                "saved": "100.00",
+                "duration_months": "12",
+                "monthly_contribution": "100.00",
+            },
+        )
+
+        self.assertRedirects(response, "/savings-goals/")
+        goal = SavingsGoal.objects.get(name="Travel fund")
+        self.assertEqual(goal.duration_months, 12)
+        self.assertEqual(goal.monthly_contribution, Decimal("100.00"))
 
 
 class CurrencyServiceTests(TestCase):

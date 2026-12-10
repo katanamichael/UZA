@@ -13,7 +13,7 @@ CATEGORY_CHOICES = [
     ("Shopping", "Shopping"),
     ("Entertainment", "Entertainment"),
     ("Salary", "Salary"),
-    ("Miscellinious", "Miscellinious"),        
+    ("Miscellaneous", "Miscellaneous"),
     ("Other", "Other"),
 ]
 
@@ -144,6 +144,18 @@ class SavingsGoal(models.Model):
         validators=[MinValueValidator(0)],
     )
     target_date = models.DateField(null=True, blank=True)
+    duration_months = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    monthly_contribution = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0.01)],
+    )
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE, related_name="finance_savings_goals")
 
     class Meta:

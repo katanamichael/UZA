@@ -28,4 +28,54 @@
       link.classList.add("active");
     });
   });
+
+  document.querySelectorAll("[data-confirm]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      if (!window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+      }
+    });
+  });
+
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    if (input.nextElementSibling?.matches("[data-password-toggle]")) return;
+    input.parentElement?.classList.add("password-input-wrap");
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "password-toggle";
+    button.dataset.passwordToggle = "";
+    button.textContent = "Show";
+    button.setAttribute("aria-label", "Show password");
+    button.setAttribute("aria-pressed", "false");
+    input.insertAdjacentElement("afterend", button);
+
+    button.addEventListener("click", () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.textContent = show ? "Hide" : "Show";
+      button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      button.setAttribute("aria-pressed", show ? "true" : "false");
+      input.focus();
+    });
+  });
+
+  const menuButton = document.querySelector("[data-mobile-menu]");
+  const mobileNav = document.querySelector("#mobile-navigation");
+  const closeButton = document.querySelector("[data-mobile-menu-close]");
+  if (menuButton && mobileNav) {
+    menuButton.addEventListener("click", () => {
+      mobileNav.classList.add("open");
+      mobileNav.setAttribute("aria-hidden", "false");
+      closeButton?.focus();
+    });
+    closeButton?.addEventListener("click", () => {
+      mobileNav.classList.remove("open");
+      mobileNav.setAttribute("aria-hidden", "true");
+      menuButton.focus();
+    });
+    mobileNav.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => mobileNav.classList.remove("open"));
+    });
+  }
 })();

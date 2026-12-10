@@ -1,4 +1,6 @@
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm
 
 from .models import (
     Account,
@@ -11,6 +13,23 @@ from .models import (
     Transaction,
     Transfer,
 )
+
+
+class RegistrationForm(UserCreationForm):
+    email = forms.EmailField(
+        required=True,
+        widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "email"}),
+    )
+
+    class Meta(UserCreationForm.Meta):
+        model = get_user_model()
+        fields = ("username", "email", "password1", "password2")
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if get_user_model().objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("An account already uses this email address.")
+        return email
 
 
 class StyledModelForm(forms.ModelForm):
@@ -57,11 +76,20 @@ class BudgetForm(StyledModelForm):
 class SavingsGoalForm(StyledModelForm):
     class Meta:
         model = SavingsGoal
-        fields = ["name", "target", "saved", "target_date"]
+        fields = [
+            "name",
+            "target",
+            "saved",
+            "target_date",
+            "duration_months",
+            "monthly_contribution",
+        ]
         widgets = {
             "target": forms.NumberInput(attrs={"min": "0.01", "step": "0.01", "placeholder": "0.00"}),
             "saved": forms.NumberInput(attrs={"min": "0", "step": "0.01", "value": "0"}),
             "target_date": forms.DateInput(attrs={"type": "date"}),
+            "duration_months": forms.NumberInput(attrs={"min": "1", "step": "1", "placeholder": "e.g. 12"}),
+            "monthly_contribution": forms.NumberInput(attrs={"min": "0.01", "step": "0.01", "placeholder": "0.00"}),
         }
 
     def __init__(self, *args, **kwargs):

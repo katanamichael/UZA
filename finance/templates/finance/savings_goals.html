@@ -17,16 +17,19 @@
 <section class="panel goals-panel">
   <div class="section-heading"><div><p class="eyebrow">YOUR TARGETS</p><h2>Goal progress</h2></div></div>
   <form class="compact-form {% if open_form != 'goal-form' %}hidden{% endif %}" id="goal-form" method="post">
-    {% csrf_token %}<input type="hidden" name="action" value="goal">
+    {% csrf_token %}<input type="hidden" name="action" value="goal">{% if goal_form.instance.pk %}<input type="hidden" name="item_id" value="{{ goal_form.instance.pk }}">{% endif %}
     {% if goal_form.errors %}<div class="form-errors" role="alert">Please correct the highlighted fields.</div>{% endif %}
     <label for="{{ goal_form.name.id_for_label }}">Goal name{{ goal_form.name }}</label>
     <div class="form-grid two-col">
       <label for="{{ goal_form.target.id_for_label }}">Target amount ({{ currency }}){{ goal_form.target }}</label>
       <label for="{{ goal_form.saved.id_for_label }}">Already saved ({{ currency }}){{ goal_form.saved }}</label>
       <label for="{{ goal_form.target_date.id_for_label }}">Target date{{ goal_form.target_date }}</label>
+      <label for="{{ goal_form.duration_months.id_for_label }}">Saving duration (months){{ goal_form.duration_months }}</label>
+      <label for="{{ goal_form.monthly_contribution.id_for_label }}">Monthly contribution ({{ currency }}){{ goal_form.monthly_contribution }}</label>
     </div>
     {% for field in goal_form %}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}
-    <div class="form-actions"><button class="button button-dark button-small" type="submit">Save goal</button><button class="text-button cancel-form" type="button">Cancel</button></div>
+    <p class="summary-foot">Monthly contributions are reminders only. Record a transfer to update actual savings progress.</p>
+    <div class="form-actions"><button class="button button-dark button-small" type="submit">{% if goal_form.instance.pk %}Update goal{% else %}Save goal{% endif %}</button><button class="text-button cancel-form" type="button">Cancel</button></div>
   </form>
 
   {% if goals %}
@@ -37,12 +40,14 @@
         <span class="goal-name">{{ goal.name }}</span>
         <span class="budget-controls">
           <button class="text-button" type="button" data-open-form="goal-form-{{ goal.pk }}">＋ Add</button>
-          <form method="post" class="delete-form">{% csrf_token %}<input type="hidden" name="action" value="delete_goal"><input type="hidden" name="item_id" value="{{ goal.pk }}"><button class="delete-button" type="submit" aria-label="Delete {{ goal.name }} goal">×</button></form>
+          <a class="text-button" href="?edit_goal={{ goal.pk }}#goal-form">Edit</a>
+          <form method="post" class="delete-form" data-confirm="Delete the {{ goal.name }} savings goal?">{% csrf_token %}<input type="hidden" name="action" value="delete_goal"><input type="hidden" name="item_id" value="{{ goal.pk }}"><button class="delete-button" type="submit" aria-label="Delete {{ goal.name }} goal">×</button></form>
         </span>
       </div>
       <div class="progress-track" role="progressbar" aria-label="{{ goal.name }} savings progress" aria-valuenow="{{ goal.progress|floatformat:0 }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" style="width:{{ goal.progress }}%"></div></div>
       <div class="goal-progress-text"><strong>{{ currency_symbol }}{{ goal.display_saved|floatformat:2|intcomma }}</strong> saved of {{ currency_symbol }}{{ goal.display_target|floatformat:2|intcomma }}{% if goal.saved >= goal.target %} · Goal reached!{% endif %}</div>
       <p class="goal-progress-text">Contributions during {{ period_label }}: <strong>{{ currency_symbol }}{{ goal.period_contributions|floatformat:2|intcomma }}</strong></p>
+      {% if goal.duration_months or goal.display_monthly_contribution %}<p class="goal-progress-text">{% if goal.duration_months %}Plan duration: <strong>{{ goal.duration_months }} month{{ goal.duration_months|pluralize }}</strong>{% endif %}{% if goal.duration_months and goal.display_monthly_contribution %} · {% endif %}{% if goal.display_monthly_contribution %}Monthly plan: <strong>{{ currency_symbol }}{{ goal.display_monthly_contribution|floatformat:2|intcomma }}</strong>{% endif %}</p>{% endif %}
       {% if goal.target_date %}<p class="goal-progress-text">Target {{ goal.target_date|date:"M j, Y" }}{% if goal.monthly_needed %} · Save about {{ currency_symbol }}{{ goal.monthly_needed|floatformat:2|intcomma }} per month{% endif %}{% if goal.past_due %} · Target date passed{% endif %}</p>{% endif %}
       <form class="compact-form savings-form {% if savings_goal_id != goal.pk %}hidden{% endif %}" id="goal-form-{{ goal.pk }}" method="post">
         {% csrf_token %}<input type="hidden" name="action" value="add_savings"><input type="hidden" name="goal_id" value="{{ goal.pk }}">

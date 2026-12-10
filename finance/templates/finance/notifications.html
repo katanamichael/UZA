@@ -1,0 +1,35 @@
+{% extends "finance/base.html" %}
+
+{% block title %}Notifications · Ledgerly{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div>
+    <p class="eyebrow">WHAT NEEDS ATTENTION</p>
+    <h1>Notifications</h1>
+    <p class="welcome-copy">Budget alerts, savings-plan reminders, and recurring payments due soon.</p>
+  </div>
+</section>
+
+<section class="panel notifications-panel" aria-label="Finance notifications">
+  {% if notifications %}
+  <div class="notification-list">
+    {% for notification in notifications %}
+    <article class="notification-item {{ notification.kind }}">
+      <span class="notification-icon" aria-hidden="true">{{ notification.icon }}</span>
+      <div class="notification-main">
+        <p class="notification-title">{{ notification.title }}</p>
+        <p class="notification-message">{{ notification.message }}</p>
+        <p class="notification-detail">{{ notification.detail }}</p>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span aria-hidden="true">◎</span>
+    <strong>You're all caught up</strong>
+    <p>There are no budget alerts or recurring payments due within seven days.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
