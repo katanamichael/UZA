@@ -1,7 +1,8 @@
-{% load static %}
+{% load static i18n %}
+{% get_current_language as CURRENT_LANGUAGE %}
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create account · Ledgerly</title><link rel="stylesheet" href="{% static 'finance/styles.css' %}?v=20261209"><script src="{% static 'finance/app.js' %}?v=20261209" defer></script></head>
-<body class="auth-page"><main class="auth-card"><a class="brand" href="{% url 'finance:register' %}"><span class="brand-mark">L</span><span>ledgerly</span></a><h1>Create your account</h1><p class="welcome-copy">Your finance data will be private to your sign-in.</p>
+<html lang="{{ CURRENT_LANGUAGE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{% translate "Create account" %} · Ledgerly</title><link rel="stylesheet" href="{% static 'finance/styles.css' %}?v=20261219"><script src="{% static 'finance/app.js' %}?v=20261219" defer></script></head>
+<body class="auth-page" data-show-password="{% translate 'Show' %}" data-hide-password="{% translate 'Hide' %}" data-show-password-label="{% translate 'Show password' %}" data-hide-password-label="{% translate 'Hide password' %}"><main class="auth-card">{% include "finance/language_picker.html" %}<a class="brand" href="{% url 'finance:register' %}"><span class="brand-mark">L</span><span>ledgerly</span></a><h1>{% translate "Let’s get you started" %}</h1><p class="welcome-copy">{% translate "Create a private space to keep track of your money, your way." %}</p>
 <form method="post">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}{{ field }}</label>{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% if field.help_text %}<p class="auth-help">{{ field.help_text|safe }}</p>{% endif %}{% endfor %}<button class="button button-dark" type="submit">Create account</button></form>
-<p class="auth-switch">Already registered? <a href="{% url 'finance:login' %}">Sign in</a></p></main></body></html>
+{% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }}{{ field }}</label>{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% if field.help_text %}<p class="auth-help">{{ field.help_text|safe }}</p>{% endif %}{% endfor %}<button class="button button-dark" type="submit">{% translate "Create account" %}</button></form>
+<p class="auth-switch">{% translate "Already have an account?" %} <a href="{% url 'finance:login' %}">{% translate "Sign in" %}</a></p></main></body></html>

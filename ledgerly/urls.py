@@ -6,6 +6,7 @@ from django.urls import reverse_lazy
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("i18n/", include("django.conf.urls.i18n")),
     path(
         "accounts/password-reset/",
         auth_views.PasswordResetView.as_view(

@@ -1,0 +1,1254 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: sw\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A 12-month look ahead"
+msgstr "Muhtasari wa miezi 12 ijayo"
+
+msgid "A FRIENDLY NUDGE"
+msgstr "KIKUMBUSHO CHA KUKUSAIDIA"
+
+msgid "A JSON backup can restore your data later. PDF and Excel are for reading and analysis, and can’t be restored."
+msgstr "Nakala rudufu ya JSON inaweza kurejesha data yako baadaye. PDF na Excel ni za kusoma na kuchanganua tu; haziwezi kurejeshwa."
+
+msgid "A calmer way to keep track."
+msgstr "Njia tulivu ya kufuatilia fedha zako."
+
+msgid "A clear record of what changed, and when."
+msgstr "Rekodi iliyo wazi ya mabadiliko na wakati yalipotokea."
+
+msgid "A complete backup"
+msgstr "Nakala rudufu kamili"
+
+msgid "A couple of details need your attention."
+msgstr "Kuna maelezo machache yanayohitaji kuangaliwa."
+
+msgid "A couple of details need your attention. Check the highlighted fields."
+msgstr "Kuna maelezo machache yanayohitaji kuangaliwa. Kagua sehemu zilizoangaziwa."
+
+msgid "A daily snapshot is saved when you visit Home. The chart shows up to 30 points from the past year."
+msgstr "Muhtasari wa kila siku huhifadhiwa unapotembelea Mwanzo. Chati huonyesha hadi vipimo 30 vya mwaka uliopita."
+
+msgid "A few things worth a look: budgets, savings plans, and payments coming up."
+msgstr "Kuna mambo machache ya kuangalia: bajeti, mipango ya akiba na malipo yanayokaribia."
+
+msgid "A helpful estimate from planned and regular payments"
+msgstr "Makadirio ya kukusaidia kulingana na mipango na malipo ya kawaida"
+
+msgid "A little plan for each category"
+msgstr "Mpango mdogo kwa kila aina ya matumizi"
+
+msgid "A look at spending by category during"
+msgstr "Muhtasari wa matumizi kwa aina katika kipindi cha"
+
+msgid "A simple view of income and spending across the time you selected."
+msgstr "Muhtasari rahisi wa mapato na matumizi katika kipindi ulichochagua."
+
+msgid "About"
+msgstr "Takriban"
+
+msgid "Account"
+msgstr "Akaunti"
+
+msgid "Account settings"
+msgstr "Mipangilio ya akaunti"
+
+msgid "Accounts"
+msgstr "Akaunti"
+
+msgid "Across the accounts you keep track of"
+msgstr "Katika akaunti unazofuatilia"
+
+msgid "Activity"
+msgstr "Shughuli"
+
+msgid "Add a bill or income you get regularly, so it’s easy to keep in view."
+msgstr "Ongeza bili au mapato ya kawaida ili uweze kuyafuatilia kwa urahisi."
+
+msgid "Add a plan"
+msgstr "Ongeza mpango"
+
+msgid "Add a regular payment"
+msgstr "Ongeza malipo ya kawaida"
+
+msgid "Add a transaction"
+msgstr "Ongeza muamala"
+
+msgid "Add account"
+msgstr "Ongeza akaunti"
+
+msgid "Add money to this goal"
+msgstr "Ongeza fedha kwenye lengo hili"
+
+msgid "Add something you already know is coming up to make the forecast more helpful."
+msgstr "Ongeza jambo unalojua linakuja ili makadirio yawe na manufaa zaidi."
+
+msgid "Add to it"
+msgstr "Changia"
+
+msgid "Add your first account"
+msgstr "Ongeza akaunti yako ya kwanza"
+
+msgid "Add your first income or expense and your money story will start to take shape."
+msgstr "Ongeza mapato au matumizi yako ya kwanza ili kuanza kuona picha ya fedha zako."
+
+msgid "Add your first transaction"
+msgstr "Ongeza muamala wako wa kwanza"
+
+msgid "Added during"
+msgstr "Iliyoongezwa katika"
+
+msgid "All recorded dates"
+msgstr "Tarehe zote zilizorekodiwa"
+
+msgid "All set. You can sign in with your new password now."
+msgstr "Imekamilika. Sasa unaweza kuingia kwa kutumia nenosiri lako jipya."
+
+msgid "All transactions"
+msgstr "Miamala yote"
+
+msgid "All types"
+msgstr "Aina zote"
+
+msgid "Already have an account?"
+msgstr "Tayari una akaunti?"
+
+msgid "Already put aside"
+msgstr "Tayari umeweka akiba"
+
+msgid "Amount"
+msgstr "Kiasi"
+
+msgid "An estimate for the next twelve months based on your plans and regular payments."
+msgstr "Makadirio ya miezi kumi na miwili ijayo kulingana na mipango na malipo yako ya kawaida."
+
+msgid "Around this date"
+msgstr "Karibu na tarehe hii"
+
+msgid "Back to sign in"
+msgstr "Rudi kwenye ukurasa wa kuingia"
+
+msgid "Backups"
+msgstr "Nakala rudufu"
+
+msgid "Backups & exports"
+msgstr "Nakala rudufu na uhamishaji"
+
+msgid "Bring in a CSV file"
+msgstr "Ingiza faili la CSV"
+
+msgid "Budget used"
+msgstr "Bajeti iliyotumika"
+
+msgid "Budgets"
+msgstr "Bajeti"
+
+msgid "COMING UP"
+msgstr "YANAYOKARIBIA"
+
+msgid "COMING UP · 30 DAYS"
+msgstr "YANAYOKARIBIA · SIKU 30"
+
+msgid "Cancel"
+msgstr "Ghairi"
+
+msgid "Cash flow"
+msgstr "Mtiririko wa fedha"
+
+msgid "Category"
+msgstr "Aina"
+
+msgid "Change password"
+msgstr "Badilisha nenosiri"
+
+msgid "Change your password"
+msgstr "Badilisha nenosiri lako"
+
+msgid "Changes to your account will appear here as you go."
+msgstr "Mabadiliko kwenye akaunti yako yataonekana hapa."
+
+msgid "Check your email"
+msgstr "Angalia barua pepe yako"
+
+msgid "Choose a PDF for reading and printing, or Excel to explore your accounts, transactions, budgets, goals, and more. Amounts are stored in USD; original currencies are included where available."
+msgstr "Chagua PDF kwa kusoma na kuchapisha, au Excel kuchunguza akaunti, miamala, bajeti na malengo yako. Kiasi huhifadhiwa kwa USD; sarafu ya awali huonyeshwa inapopatikana."
+
+msgid "Choose a category and set a monthly amount to start keeping track."
+msgstr "Chagua aina ya matumizi na uweke kiasi cha mwezi ili kuanza kufuatilia."
+
+msgid "Choose a new password"
+msgstr "Chagua nenosiri jipya"
+
+msgid "Choose date in period"
+msgstr "Chagua tarehe katika kipindi"
+
+msgid "Choose something meaningful and give yourself a way to see the progress."
+msgstr "Chagua jambo muhimu kwako na ufuatilie hatua unazopiga."
+
+msgid "Choose what feels right for each category, then check in whenever you like."
+msgstr "Weka kiasi kinachokufaa kwa kila aina, kisha ukague wakati wowote."
+
+msgid "Clear filters"
+msgstr "Futa vichujio"
+
+msgid "Close navigation"
+msgstr "Funga menyu"
+
+msgid "Coming up next"
+msgstr "Yanayofuata"
+
+msgid "Create a goal"
+msgstr "Unda lengo"
+
+msgid "Create a private space to keep track of your money, your way."
+msgstr "Fungua sehemu yako binafsi ya kufuatilia fedha kwa namna unayopenda."
+
+msgid "Create a savings goal"
+msgstr "Unda lengo la akiba"
+
+msgid "Create account"
+msgstr "Fungua akaunti"
+
+msgid "Create an account"
+msgstr "Fungua akaunti"
+
+msgid "Currency"
+msgstr "Sarafu"
+
+msgid "Date"
+msgstr "Tarehe"
+
+msgid "Date within period"
+msgstr "Tarehe katika kipindi"
+
+msgid "Delete"
+msgstr "Futa"
+
+msgid "Delete account"
+msgstr "Futa akaunti"
+
+msgid "Delete budget"
+msgstr "Futa bajeti"
+
+msgid "Delete planned transaction"
+msgstr "Futa muamala uliopangwa"
+
+msgid "Delete regular payment"
+msgstr "Futa malipo ya kawaida"
+
+msgid "Delete savings goal"
+msgstr "Futa lengo la akiba"
+
+msgid "Delete this account and all its finance data permanently?"
+msgstr "Ufute akaunti hii na data zake zote za fedha kabisa?"
+
+msgid "Delete this transaction?"
+msgstr "Ufute muamala huu?"
+
+msgid "Delete this transfer?"
+msgstr "Ufute uhamisho huu?"
+
+msgid "Delete transfer"
+msgstr "Futa uhamisho"
+
+msgid "Description"
+msgstr "Maelezo"
+
+msgid "Display currency"
+msgstr "Sarafu ya kuonyesha"
+
+msgid "Download Excel"
+msgstr "Pakua Excel"
+
+msgid "Download JSON backup"
+msgstr "Pakua nakala rudufu ya JSON"
+
+msgid "Download PDF"
+msgstr "Pakua PDF"
+
+msgid "Download or restore your finance data"
+msgstr "Pakua au rejesha data yako ya fedha"
+
+msgid "Due soon"
+msgstr "Inakaribia kulipwa"
+
+msgid "EASY TO TAKE WITH YOU"
+msgstr "RAHISI KUHIFADHI NA KUBEBEKA"
+
+msgid "Each slice shows a category’s share of spending during"
+msgstr "Kila sehemu inaonyesha mgao wa aina ya matumizi katika kipindi cha"
+
+msgid "Edit"
+msgstr "Hariri"
+
+msgid "Email address"
+msgstr "Anwani ya barua pepe"
+
+msgid "Enter your account email and we’ll send you a link to reset your password."
+msgstr "Weka barua pepe ya akaunti yako nasi tutakutumia kiungo cha kubadilisha nenosiri."
+
+msgid "Estimated net worth"
+msgstr "Thamani halisi inayokadiriwa"
+
+msgid "Every money story starts somewhere."
+msgstr "Kila safari ya fedha huanzia mahali fulani."
+
+msgid "Expense"
+msgstr "Matumizi"
+
+msgid "Explore patterns and what might be ahead"
+msgstr "Chunguza mwenendo na mambo yanayoweza kuja"
+
+msgid "Export CSV"
+msgstr "Hamisha CSV"
+
+msgid "Filter by period"
+msgstr "Chuja kwa kipindi"
+
+msgid "Filter by type"
+msgstr "Chuja kwa aina"
+
+msgid "Finance pages"
+msgstr "Kurasa za fedha"
+
+msgid "Financial position"
+msgstr "Hali ya fedha"
+
+msgid "Forgot your password?"
+msgstr "Umesahau nenosiri lako?"
+
+msgid "From"
+msgstr "Kutoka"
+
+msgid "From account"
+msgstr "Kutoka akaunti"
+
+msgid "From date"
+msgstr "Kuanzia tarehe"
+
+msgid "Give the things you care about a place in your plans, and celebrate every bit of progress."
+msgstr "Jumuisha mambo muhimu kwako kwenye mipango yako, na sherehekea kila hatua."
+
+msgid "Goal amount"
+msgstr "Kiasi cha lengo"
+
+msgid "Good to see you"
+msgstr "Tunafurahi kukuona"
+
+msgid "Here’s your money story for this month. You’re in the right place to take it one step at a time."
+msgstr "Huu hapa muhtasari wa fedha zako mwezi huu. Tutaangalia hatua moja baada ya nyingine."
+
+msgid "Hide"
+msgstr "Ficha"
+
+msgid "Hide password"
+msgstr "Ficha nenosiri"
+
+msgid "Home"
+msgstr "Mwanzo"
+
+msgid "Home → Accounts"
+msgstr "Mwanzo → Akaunti"
+
+msgid "How often?"
+msgstr "Mara ngapi?"
+
+msgid "I understand this permanently deletes my account."
+msgstr "Ninaelewa kuwa akaunti yangu itafutwa kabisa."
+
+msgid "I understand this replaces my current finance data."
+msgstr "Ninaelewa kuwa hii itachukua nafasi ya data yangu ya sasa ya fedha."
+
+msgid "If that email belongs to an account, reset instructions are on their way."
+msgstr "Ikiwa barua pepe hiyo inahusishwa na akaunti, maagizo ya kubadilisha nenosiri yatatumwa."
+
+msgid "Import"
+msgstr "Ingiza"
+
+msgid "Income"
+msgstr "Mapato"
+
+msgid "Income and spending chart"
+msgstr "Chati ya mapato na matumizi"
+
+msgid "Insights"
+msgstr "Muhtasari"
+
+msgid "Interface language"
+msgstr "Lugha ya kiolesura"
+
+msgid "Keep an eye on your goals and contributions"
+msgstr "Fuatilia malengo na michango yako"
+
+msgid "Keep track of what comes in and what goes out, all in one place."
+msgstr "Fuatilia mapato na matumizi yako yote katika sehemu moja."
+
+msgid "Keep your sign-in details and account information up to date."
+msgstr "Sasisha maelezo yako ya kuingia na ya akaunti."
+
+msgid "LEFT AFTER SPENDING"
+msgstr "BAKI BAADA YA MATUMIZI"
+
+msgid "Let’s get you back in"
+msgstr "Tukusaidie kuingia tena"
+
+msgid "Let’s get you started"
+msgstr "Tuanze pamoja"
+
+msgid "Look how far you’ve come"
+msgstr "Angalia hatua ulizopiga"
+
+msgid "MAKE ROOM FOR WHAT MATTERS"
+msgstr "TENGENEZA NAFASI KWA MAMBO MUHIMU"
+
+msgid "MONEY IN"
+msgstr "MAPATO"
+
+msgid "MONEY IN & OUT"
+msgstr "MAPATO NA MATUMIZI"
+
+msgid "MONEY IN MOTION"
+msgstr "MWELEKEO WA FEDHA"
+
+msgid "MONEY OUT"
+msgstr "MATUMIZI"
+
+msgid "MOVE MONEY BETWEEN ACCOUNTS"
+msgstr "HAMISHA FEDHA KATI YA AKAUNTI"
+
+msgid "MOVE YOUR DATA SAFELY"
+msgstr "HAMISHA DATA YAKO KWA USALAMA"
+
+msgid "Main navigation"
+msgstr "Menyu kuu"
+
+msgid "Money in"
+msgstr "Mapato"
+
+msgid "Money out"
+msgstr "Matumizi"
+
+msgid "Money reminders"
+msgstr "Vikumbusho vya fedha"
+
+msgid "Monthly amount"
+msgstr "Kiasi cha kila mwezi"
+
+msgid "Monthly plan"
+msgstr "Mpango wa mwezi"
+
+msgid "Monthly planned cash flow chart"
+msgstr "Chati ya mtiririko wa fedha uliopangwa kwa mwezi"
+
+msgid "Move money between accounts"
+msgstr "Hamisha fedha kati ya akaunti"
+
+msgid "Name"
+msgstr "Jina"
+
+msgid "Net"
+msgstr "Jumla"
+
+msgid "Net flow"
+msgstr "Mtiririko halisi"
+
+msgid "Net worth over time"
+msgstr "Thamani halisi baada ya muda"
+
+msgid "New to Ledgerly?"
+msgstr "Umejiunga na Ledgerly hivi karibuni?"
+
+msgid "Next"
+msgstr "Inayofuata"
+
+msgid "Next date"
+msgstr "Tarehe inayofuata"
+
+msgid "No budget plans yet"
+msgstr "Bado huna mipango ya bajeti"
+
+msgid "No regular payments yet"
+msgstr "Bado huna malipo ya kawaida"
+
+msgid "Nothing here just yet"
+msgstr "Bado hakuna chochote hapa"
+
+msgid "Nothing needs your attention right now. We’ll let you know when something is coming up."
+msgstr "Kwa sasa hakuna jambo linalohitaji uangalifu wako. Tutakujulisha jambo likikaribia."
+
+msgid "Nothing planned just yet"
+msgstr "Bado hakuna kilichopangwa"
+
+msgid "Nothing to chart just yet"
+msgstr "Bado hakuna cha kuonyesha kwenye chati"
+
+msgid "Nothing to show just yet"
+msgstr "Bado hakuna cha kuonyesha"
+
+msgid "Once you add expenses, you’ll see which categories they fall into."
+msgstr "Ukiongeza matumizi, utaona yamegawanywa katika aina zipi."
+
+msgid "Only expenses count toward a budget. Income and transfers to savings stay separate, and anything left over carries into next month."
+msgstr "Matumizi pekee ndiyo huhesabiwa kwenye bajeti. Mapato na uhamisho wa akiba hutenganishwa, na kiasi kinachobaki huongezwa mwezi unaofuata."
+
+msgid "Open navigation"
+msgstr "Fungua menyu"
+
+msgid "Opening balance"
+msgstr "Salio la mwanzo"
+
+msgid "Overview"
+msgstr "Muhtasari"
+
+msgid "PASSWORD"
+msgstr "NENOSIRI"
+
+msgid "PLAN AHEAD"
+msgstr "PANGA MAPEMA"
+
+msgid "PLANS & REGULAR PAYMENTS"
+msgstr "MIPANGO NA MALIPO YA KAWAIDA"
+
+msgid "PRIVATE, JUST FOR YOU"
+msgstr "BINAFSI, KWA AJILI YAKO PEKEE"
+
+msgid "Password"
+msgstr "Nenosiri"
+
+msgid "Password changed"
+msgstr "Nenosiri limebadilishwa"
+
+msgid "Plan"
+msgstr "Kiasi kilichopangwa"
+
+msgid "RECOVERY"
+msgstr "UREJESHAJI"
+
+msgid "Rates:"
+msgstr "Viwango:"
+
+msgid "Received"
+msgstr "Imepokelewa"
+
+msgid "Recent activity"
+msgstr "Shughuli za hivi karibuni"
+
+msgid "Record"
+msgstr "Rekodi"
+
+msgid "Record a transfer"
+msgstr "Rekodi uhamisho"
+
+msgid "Recovery email"
+msgstr "Barua pepe ya urejeshaji"
+
+msgid "Regular bills"
+msgstr "Malipo ya kawaida"
+
+msgid "Regular bills & income"
+msgstr "Bili na mapato ya kawaida"
+
+msgid "Reminders"
+msgstr "Vikumbusho"
+
+msgid "Reset it"
+msgstr "Badilisha"
+
+msgid "Reset password"
+msgstr "Badilisha nenosiri"
+
+msgid "Restore backup"
+msgstr "Rejesha nakala rudufu"
+
+msgid "Restore from a JSON backup"
+msgstr "Rejesha kutoka nakala rudufu ya JSON"
+
+msgid "Review your monthly category plans"
+msgstr "Kagua mipango yako ya kila mwezi kwa aina"
+
+msgid "SMALL STEPS ADD UP"
+msgstr "HATUA NDOGO HUJUMUIKA"
+
+msgid "Save a copy of your data"
+msgstr "Hifadhi nakala ya data yako"
+
+msgid "Save account"
+msgstr "Hifadhi akaunti"
+
+msgid "Save budget"
+msgstr "Hifadhi bajeti"
+
+msgid "Save goal"
+msgstr "Hifadhi lengo"
+
+msgid "Save payment"
+msgstr "Hifadhi malipo"
+
+msgid "Save planned item"
+msgstr "Hifadhi mpango"
+
+msgid "Save transaction"
+msgstr "Hifadhi muamala"
+
+msgid "Save transfer"
+msgstr "Hifadhi uhamisho"
+
+msgid "Savings goal progress"
+msgstr "Maendeleo ya lengo la akiba"
+
+msgid "Savings goals"
+msgstr "Malengo ya akiba"
+
+msgid "Search description, category, or account"
+msgstr "Tafuta maelezo, aina ya matumizi au akaunti"
+
+msgid "Search transactions"
+msgstr "Tafuta miamala"
+
+msgid "Search, filter, import, and edit entries"
+msgstr "Tafuta, chuja, ingiza na hariri rekodi"
+
+msgid "See where your money has been, where it’s going, and what you might want to plan for."
+msgstr "Angalia fedha zako zimetoka wapi, zinaelekea wapi, na unachoweza kupanga."
+
+msgid "Select reporting period"
+msgstr "Chagua kipindi cha ripoti"
+
+msgid "Send reset link"
+msgstr "Tuma kiungo cha kubadilisha nenosiri"
+
+msgid "Set a budget"
+msgstr "Weka bajeti"
+
+msgid "Set your first budget"
+msgstr "Weka bajeti yako ya kwanza"
+
+msgid "Settings"
+msgstr "Mipangilio"
+
+msgid "Show"
+msgstr "Onyesha"
+
+msgid "Show password"
+msgstr "Onyesha nenosiri"
+
+msgid "Show me"
+msgstr "Nionyeshe"
+
+msgid "Show results"
+msgstr "Onyesha matokeo"
+
+msgid "Sign in"
+msgstr "Ingia"
+
+msgid "Sign in and take a breath. Your money picture is right here."
+msgstr "Ingia, pumzika kidogo, kisha angalia hali ya fedha zako hapa."
+
+msgid "Sign out"
+msgstr "Toka"
+
+msgid "Small steps. More peace of mind."
+msgstr "Hatua ndogo. Utulivu zaidi."
+
+msgid "Spending"
+msgstr "Matumizi"
+
+msgid "Spending by category"
+msgstr "Matumizi kwa aina"
+
+msgid "Spending by category chart"
+msgstr "Chati ya matumizi kwa aina"
+
+msgid "Spent"
+msgstr "Imetumika"
+
+msgid "TAKE CARE"
+msgstr "TAFAKARI KWA MAKINI"
+
+msgid "THE BIGGER PICTURE"
+msgstr "PICHA KUBWA YA FEDHA ZAKO"
+
+msgid "Take a copy of your information whenever you need one. Your financial data stays in your hands."
+msgstr "Hifadhi nakala ya taarifa zako wakati wowote unapohitaji. Data yako ya fedha inabaki chini ya udhibiti wako."
+
+msgid "Target date"
+msgstr "Tarehe lengwa"
+
+msgid "The bars show planned money in and out. The line is an estimate of your net worth if things go to plan."
+msgstr "Pau zinaonyesha mapato na matumizi yaliyopangwa. Mstari ni makadirio ya thamani halisi ikiwa mipango itatimia."
+
+msgid "This date has passed"
+msgstr "Tarehe hii imepita"
+
+msgid "This monthly amount is a gentle reminder, not an automatic transfer. Record a transfer whenever you add to your savings."
+msgstr "Kiasi hiki cha mwezi ni kikumbusho tu, si uhamisho wa moja kwa moja. Rekodi uhamisho unapoongeza akiba."
+
+msgid "This moves money between accounts. Your goal progress updates, but it won’t count as spending."
+msgstr "Hii huhamisha fedha kati ya akaunti. Maendeleo ya lengo lako husasishwa, lakini haitahesabiwa kama matumizi."
+
+msgid "This permanently removes your account and finance data. If you’d like to keep a copy, download a JSON backup first."
+msgstr "Hii itafuta kabisa akaunti yako na data ya fedha. Ukipenda kuhifadhi nakala, pakua nakala rudufu ya JSON kwanza."
+
+msgid "This reset link is invalid or has expired."
+msgstr "Kiungo hiki cha kubadilisha nenosiri si sahihi au muda wake umeisha."
+
+msgid "Timeframe"
+msgstr "Muda"
+
+msgid "Timeframe (months)"
+msgstr "Muda (miezi)"
+
+msgid "To"
+msgstr "Kwenda"
+
+msgid "To date"
+msgstr "Hadi tarehe"
+
+msgid "To record a savings transfer, first add two accounts from"
+msgstr "Ili kurekodi uhamisho wa akiba, kwanza ongeza akaunti mbili kutoka"
+
+msgid "To savings account"
+msgstr "Kwenda akaunti ya akiba"
+
+msgid "Transaction currency"
+msgstr "Sarafu ya muamala"
+
+msgid "Transactions"
+msgstr "Miamala"
+
+msgid "Type"
+msgstr "Aina"
+
+msgid "Update account"
+msgstr "Sasisha akaunti"
+
+msgid "Update goal"
+msgstr "Sasisha lengo"
+
+msgid "Update password"
+msgstr "Sasisha nenosiri"
+
+msgid "Update payment"
+msgstr "Sasisha malipo"
+
+msgid "Update planned item"
+msgstr "Sasisha mpango"
+
+msgid "Update recovery email"
+msgstr "Sasisha barua pepe ya urejeshaji"
+
+msgid "Update transaction"
+msgstr "Sasisha muamala"
+
+msgid "Update transfer"
+msgstr "Sasisha uhamisho"
+
+msgid "Update view"
+msgstr "Sasisha mwonekano"
+
+msgid "Use this link to reset your Ledgerly password:"
+msgstr "Tumia kiungo hiki kubadilisha nenosiri lako la Ledgerly:"
+
+msgid "Username"
+msgstr "Jina la mtumiaji"
+
+msgid "WHERE YOUR MONEY LIVES"
+msgstr "FEDHA ZAKO ZIKO WAPI"
+
+msgid "We couldn’t match that username and password. Give it another try."
+msgstr "Jina la mtumiaji na nenosiri havikulingana. Jaribu tena."
+
+msgid "Welcome back"
+msgstr "Karibu tena"
+
+msgid "What are you saving for?"
+msgstr "Unaweka akiba kwa ajili ya nini?"
+
+msgid "What came in, minus what went out"
+msgstr "Mapato ukitoa matumizi"
+
+msgid "When would you like to reach it?"
+msgstr "Ungependa kufikia lengo lini?"
+
+msgid "Where your spending goes"
+msgstr "Matumizi yako yanaenda wapi"
+
+msgid "YOUR ACCOUNT"
+msgstr "AKAUNTI YAKO"
+
+msgid "YOUR ACTIVITY"
+msgstr "SHUGHULI ZAKO"
+
+msgid "YOUR DATA, YOURS TO KEEP"
+msgstr "DATA YAKO, NI YAKO KUHIFADHI"
+
+msgid "YOUR JOURNEY SO FAR"
+msgstr "SAFARI YAKO HADI SASA"
+
+msgid "YOUR MONEY"
+msgstr "FEDHA ZAKO"
+
+msgid "YOUR MONTHLY PLAN"
+msgstr "MPANGO WAKO WA MWEZI"
+
+msgid "YOUR NET WORTH"
+msgstr "THAMANI YAKO HALISI"
+
+msgid "YOUR PLANS"
+msgstr "MIPANGO YAKO"
+
+msgid "YOUR SELECTED PERIOD"
+msgstr "KIPINDI ULICHOCHAGUA"
+
+msgid "YOUR SPACE"
+msgstr "SEHEMU YAKO"
+
+msgid "You did it!"
+msgstr "Umefanikiwa!"
+
+msgid "Your account balance brings together its starting amount, linked transactions, and transfers."
+msgstr "Salio la akaunti hujumuisha kiasi cha mwanzo, miamala iliyounganishwa na uhamisho."
+
+msgid "Your first snapshot is saved the next time you visit Home."
+msgstr "Muhtasari wako wa kwanza utahifadhiwa utakapotembelea Mwanzo tena."
+
+msgid "Your history starts today"
+msgstr "Historia yako inaanza leo"
+
+msgid "Your money. Your choices."
+msgstr "Fedha zako. Maamuzi yako."
+
+msgid "Your net worth recorded in daily snapshots over the last year."
+msgstr "Thamani yako halisi iliyorekodiwa kila siku katika mwaka uliopita."
+
+msgid "Your next goal starts here"
+msgstr "Lengo lako linalofuata linaanzia hapa"
+
+msgid "You’re all caught up"
+msgstr "Umesasishwa na hakuna kilichobaki"
+
+msgid "a month to get there"
+msgstr "kwa mwezi ili kufikia lengo"
+
+msgid "carried over"
+msgstr "imeongezwa kutoka mwezi uliopita"
+
+msgid "left"
+msgstr "imebaki"
+
+msgid "months"
+msgstr "miezi"
+
+msgid "over plan"
+msgstr "imezidi mpango"
+
+msgid "saved of"
+msgstr "imehifadhiwa kati ya"
+
+msgid "spent during"
+msgstr "imetumika katika"
+
+msgid "spent this month"
+msgstr "imetumika mwezi huu"
+
+msgid "to use"
+msgstr "inayopatikana kutumia"
+
+msgid "transactions aren’t linked to an account yet."
+msgstr "miamala bado haijaunganishwa na akaunti."
+
+msgid "updated"
+msgstr "imesasishwa"
+
+msgid "Cash"
+msgstr "Taslimu"
+
+msgid "Bank account"
+msgstr "Akaunti ya benki"
+
+msgid "Credit card"
+msgstr "Kadi ya mkopo"
+
+msgid "Loan"
+msgstr "Mkopo"
+
+msgid "Other asset"
+msgstr "Mali nyingine"
+
+msgid "Investment account"
+msgstr "Akaunti ya uwekezaji"
+
+msgid "Other"
+msgstr "Nyingine"
+
+msgid "Food"
+msgstr "Chakula"
+
+msgid "Housing"
+msgstr "Makazi"
+
+msgid "Transport"
+msgstr "Usafiri"
+
+msgid "Utilities"
+msgstr "Huduma"
+
+msgid "Health"
+msgstr "Afya"
+
+msgid "Shopping"
+msgstr "Ununuzi"
+
+msgid "Entertainment"
+msgstr "Burudani"
+
+msgid "Salary"
+msgstr "Mshahara"
+
+msgid "Miscellaneous"
+msgstr "Mengineyo"
+
+msgid "Weekly"
+msgstr "Kila wiki"
+
+msgid "Monthly"
+msgstr "Kila mwezi"
+
+msgid "Yearly"
+msgstr "Kila mwaka"
+
+msgid "Daily"
+msgstr "Kila siku"
+
+msgid "All time"
+msgstr "Muda wote"
+
+msgid "Quarterly"
+msgstr "Kila robo mwaka"
+
+msgid "added"
+msgstr "ameongeza"
+
+msgid "deleted"
+msgstr "amefuta"
+
+msgid "imported"
+msgstr "ameingiza"
+
+msgid "restored a backup"
+msgstr "amerejesha nakala rudufu"
+
+msgid "signed in"
+msgstr "ameingia"
+
+msgid "signed out"
+msgstr "ametoka"
+
+msgid "transaction"
+msgstr "muamala"
+
+msgid "account"
+msgstr "akaunti"
+
+msgid "transfer"
+msgstr "uhamisho"
+
+msgid "savings transfer"
+msgstr "uhamisho wa akiba"
+
+msgid "budget"
+msgstr "bajeti"
+
+msgid "savings goal"
+msgstr "lengo la akiba"
+
+msgid "regular payment"
+msgstr "malipo ya kawaida"
+
+msgid "planned transaction"
+msgstr "muamala uliopangwa"
+
+msgid "preference"
+msgstr "mapendeleo"
+
+msgid "backup"
+msgstr "nakala rudufu"
+
+msgid "Not set"
+msgstr "Haijawekwa"
+
+msgid "Not assigned"
+msgstr "Haijaunganishwa"
+
+msgid "Account no longer available"
+msgstr "Akaunti haipatikani tena"
+
+msgid "Repeats"
+msgstr "Hujirudia"
+
+msgid "Monthly limit"
+msgstr "Kikomo cha mwezi"
+
+msgid "Target"
+msgstr "Lengo"
+
+msgid "To account"
+msgstr "Kwenda akaunti"
+
+msgid "Created"
+msgstr "Imeundwa"
+
+msgid "Updated"
+msgstr "Imesasishwa"
+
+msgid "Deleted"
+msgstr "Imefutwa"
+
+msgid "Imported"
+msgstr "Imeingizwa"
+
+msgid "Restored"
+msgstr "Imerejeshwa"
+
+msgid "Signed in"
+msgstr "Umeingia"
+
+msgid "Signed out"
+msgstr "Umetoka"
+
+msgid "An account already uses this email address."
+msgstr "Akaunti nyingine tayari inatumia anwani hii ya barua pepe."
+
+msgid "Choose a different savings account."
+msgstr "Chagua akaunti tofauti ya akiba."
+
+msgid "Choose a different destination account."
+msgstr "Chagua akaunti tofauti ya kupokea fedha."
+
+msgid "Delete %(name)s and leave linked records without an account?"
+msgstr "Ufute %(name)s na uache rekodi zilizounganishwa bila akaunti?"
+
+msgid "Delete %(name)s?"
+msgstr "Ufute %(name)s?"
+
+msgid "Delete the %(category)s budget?"
+msgstr "Ufute bajeti ya %(category)s?"
+
+msgid "Delete the %(name)s savings goal?"
+msgstr "Ufute lengo la akiba la %(name)s?"
+
+msgid "Budget alert"
+msgstr "Tahadhari ya bajeti"
+
+msgid "%(category)s is over budget this month."
+msgstr "%(category)s imezidi bajeti ya mwezi huu."
+
+msgid "%(category)s has less than 10%% of its budget left."
+msgstr "%(category)s imebakiwa na chini ya asilimia 10 ya bajeti yake."
+
+msgid "%(spent)s spent of %(available)s"
+msgstr "Imetumika %(spent)s kati ya %(available)s"
+
+msgid "Savings plan reminder"
+msgstr "Kikumbusho cha mpango wa akiba"
+
+msgid "%(goal)s: your monthly savings plan is waiting for you."
+msgstr "%(goal)s: mpango wako wa akiba wa mwezi huu unakusubiri."
+
+msgid "%(contributed)s of %(planned)s added · %(remaining)s to go"
+msgstr "%(contributed)s kati ya %(planned)s zimeongezwa · %(remaining)s zimebaki"
+
+msgid "Coming up soon"
+msgstr "Inayokaribia"
+
+msgid "%(name)s is due %(date)s."
+msgstr "%(name)s inapaswa kulipwa tarehe %(date)s."
+
+msgid "Your password was changed."
+msgstr "Nenosiri lako limebadilishwa."
+
+msgid "Your recovery email was updated."
+msgstr "Barua pepe yako ya urejeshaji imesasishwa."
+
+msgid "Please confirm account deletion before continuing."
+msgstr "Thibitisha kufuta akaunti kabla ya kuendelea."
+
+msgid "Your Ledgerly account and finance data were deleted."
+msgstr "Akaunti yako ya Ledgerly na data ya fedha zimefutwa."
+
+msgid "Choose a supported currency."
+msgstr "Chagua sarafu inayotumika."
+
+msgid "Confirm that restoring will replace your current finance data."
+msgstr "Thibitisha kuwa kurejesha kutachukua nafasi ya data yako ya sasa ya fedha."
+
+msgid "Choose a Ledgerly JSON backup to restore."
+msgstr "Chagua nakala rudufu ya JSON ya Ledgerly ya kurejesha."
+
+msgid "The backup file must be 20 MB or smaller."
+msgstr "Faili la nakala rudufu lazima liwe MB 20 au chini."
+
+msgid "Your finance data was restored from the backup."
+msgstr "Data yako ya fedha imerejeshwa kutoka kwenye nakala rudufu."
+
+msgid "Backup restore failed; no data was changed. %(error)s"
+msgstr "Kurejesha nakala rudufu kumeshindwa; data haijabadilishwa. %(error)s"
+
+msgid "Transaction updated."
+msgstr "Muamala umesasishwa."
+
+msgid "Transaction added."
+msgstr "Muamala umeongezwa."
+
+msgid "Choose a CSV file to import."
+msgstr "Chagua faili la CSV la kuingiza."
+
+msgid "%(count)d transaction imported. Amounts were read in %(currency)s."
+msgid_plural "%(count)d transactions imported. Amounts were read in %(currency)s."
+msgstr[0] "Muamala %(count)d umeingizwa. Kiasi kilisomwa kwa %(currency)s."
+msgstr[1] "Miamala %(count)d imeingizwa. Kiasi kilisomwa kwa %(currency)s."
+
+msgid "Account updated."
+msgstr "Akaunti imesasishwa."
+
+msgid "Account added."
+msgstr "Akaunti imeongezwa."
+
+msgid "Transfer updated."
+msgstr "Uhamisho umesasishwa."
+
+msgid "Transfer recorded."
+msgstr "Uhamisho umerekodiwa."
+
+msgid "Monthly budget updated."
+msgstr "Bajeti ya mwezi imesasishwa."
+
+msgid "Monthly budget added."
+msgstr "Bajeti ya mwezi imeongezwa."
+
+msgid "Savings goal updated."
+msgstr "Lengo la akiba limesasishwa."
+
+msgid "Savings goal created."
+msgstr "Lengo la akiba limeundwa."
+
+msgid "Regular payment updated."
+msgstr "Malipo ya kawaida yamesasishwa."
+
+msgid "Regular payment added."
+msgstr "Malipo ya kawaida yameongezwa."
+
+msgid "Planned transaction updated."
+msgstr "Muamala uliopangwa umesasishwa."
+
+msgid "Planned transaction added."
+msgstr "Muamala uliopangwa umeongezwa."
+
+msgid "%(name)s was recorded as a transaction."
+msgstr "%(name)s imerekodiwa kama muamala."
+
+msgid "%(description)s was recorded as a transaction."
+msgstr "%(description)s imerekodiwa kama muamala."
+
+msgid "Savings added to %(goal)s."
+msgstr "Akiba imeongezwa kwenye lengo %(goal)s."
+
+msgid "Transaction deleted."
+msgstr "Muamala umefutwa."
+
+msgid "Account deleted."
+msgstr "Akaunti imefutwa."
+
+msgid "Transfer deleted."
+msgstr "Uhamisho umefutwa."
+
+msgid "Budget deleted."
+msgstr "Bajeti imefutwa."
+
+msgid "Savings goal deleted."
+msgstr "Lengo la akiba limefutwa."
+
+msgid "Regular payment deleted."
+msgstr "Malipo ya kawaida yamefutwa."
+
+msgid "Planned transaction deleted."
+msgstr "Muamala uliopangwa umefutwa."
+
+msgid "That action is not available."
+msgstr "Kitendo hicho hakipatikani."
+
+msgid "Display currency changed"
+msgstr "Sarafu ya kuonyesha imebadilishwa"
+
+msgid "Current password"
+msgstr "Nenosiri la sasa"
+
+msgid "New password"
+msgstr "Nenosiri jipya"
+
+msgid "Confirm new password"
+msgstr "Thibitisha nenosiri jipya"
+
+msgid "Confirm password"
+msgstr "Thibitisha nenosiri"
+
+msgid "January"
+msgstr "Januari"
+
+msgid "February"
+msgstr "Februari"
+
+msgid "March"
+msgstr "Machi"
+
+msgid "April"
+msgstr "Aprili"
+
+msgid "May"
+msgstr "Mei"
+
+msgid "June"
+msgstr "Juni"
+
+msgid "July"
+msgstr "Julai"
+
+msgid "August"
+msgstr "Agosti"
+
+msgid "September"
+msgstr "Septemba"
+
+msgid "October"
+msgstr "Oktoba"
+
+msgid "November"
+msgstr "Novemba"
+
+msgid "December"
+msgstr "Desemba"
+
+msgid "Monday"
+msgstr "Jumatatu"
+
+msgid "Tuesday"
+msgstr "Jumanne"
+
+msgid "Wednesday"
+msgstr "Jumatano"
+
+msgid "Thursday"
+msgstr "Alhamisi"
+
+msgid "Friday"
+msgstr "Ijumaa"
+
+msgid "Saturday"
+msgstr "Jumamosi"
+
+msgid "Sunday"
+msgstr "Jumapili"
+

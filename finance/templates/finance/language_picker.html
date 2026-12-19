@@ -1,0 +1,15 @@
+{% load i18n %}
+{% get_current_language as CURRENT_LANGUAGE %}
+<form class="language-picker auth-language" method="post" action="{% url 'set_language' %}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <label>
+    <span class="sr-only">{% translate "Interface language" %}</span>
+    <select name="language" aria-label="{% translate 'Interface language' %}" data-auto-submit>
+      {% get_available_languages as AVAILABLE_LANGUAGES %}
+      {% for code, name in AVAILABLE_LANGUAGES %}
+      <option value="{{ code }}" {% if CURRENT_LANGUAGE|slice:":2" == code %}selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+</form>

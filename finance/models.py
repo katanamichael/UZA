@@ -2,19 +2,20 @@ from django.core.validators import MinValueValidator
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 
 CATEGORY_CHOICES = [
-    ("Food", "Food"),
-    ("Housing", "Housing"),
-    ("Transport", "Transport"),
-    ("Utilities", "Utilities"),
-    ("Health", "Health"),
-    ("Shopping", "Shopping"),
-    ("Entertainment", "Entertainment"),
-    ("Salary", "Salary"),
-    ("Miscellaneous", "Miscellaneous"),
-    ("Other", "Other"),
+    ("Food", _("Food")),
+    ("Housing", _("Housing")),
+    ("Transport", _("Transport")),
+    ("Utilities", _("Utilities")),
+    ("Health", _("Health")),
+    ("Shopping", _("Shopping")),
+    ("Entertainment", _("Entertainment")),
+    ("Salary", _("Salary")),
+    ("Miscellaneous", _("Miscellaneous")),
+    ("Other", _("Other")),
 ]
 
 EXPENSE_CATEGORY_CHOICES = [
@@ -34,8 +35,8 @@ CURRENCY_CHOICES = [
 
 class Transaction(models.Model):
     class Kind(models.TextChoices):
-        EXPENSE = "expense", "Expense"
-        INCOME = "income", "Income"
+        EXPENSE = "expense", _("Expense")
+        INCOME = "income", _("Income")
 
     description = models.CharField(max_length=60)
     amount = models.DecimalField(
@@ -62,13 +63,13 @@ class Transaction(models.Model):
 
 class Account(models.Model):
     class Kind(models.TextChoices):
-        CASH = "cash", "Cash"
-        BANK = "bank", "Bank account"
-        CARD = "card", "Credit card"
-        LOAN = "loan", "Loan"
-        ASSET = "asset", "Other asset"
-        INVESTMENT = "investment", "Investment account"
-        OTHER = "other", "Other"
+        CASH = "cash", _("Cash")
+        BANK = "bank", _("Bank account")
+        CARD = "card", _("Credit card")
+        LOAN = "loan", _("Loan")
+        ASSET = "asset", _("Other asset")
+        INVESTMENT = "investment", _("Investment account")
+        OTHER = "other", _("Other")
 
     name = models.CharField(max_length=50)
     kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.BANK)
@@ -171,9 +172,9 @@ class SavingsGoal(models.Model):
 
 class RecurringPayment(models.Model):
     class Frequency(models.TextChoices):
-        WEEKLY = "weekly", "Weekly"
-        MONTHLY = "monthly", "Monthly"
-        YEARLY = "yearly", "Yearly"
+        WEEKLY = "weekly", _("Weekly")
+        MONTHLY = "monthly", _("Monthly")
+        YEARLY = "yearly", _("Yearly")
 
     name = models.CharField(max_length=50)
     amount = models.DecimalField(
@@ -254,13 +255,13 @@ class ActiveUserSession(models.Model):
 
 class AuditLog(models.Model):
     class Action(models.TextChoices):
-        CREATE = "create", "Created"
-        UPDATE = "update", "Updated"
-        DELETE = "delete", "Deleted"
-        IMPORT = "import", "Imported"
-        RESTORE = "restore", "Restored"
-        LOGIN = "login", "Signed in"
-        LOGOUT = "logout", "Signed out"
+        CREATE = "create", _("Created")
+        UPDATE = "update", _("Updated")
+        DELETE = "delete", _("Deleted")
+        IMPORT = "import", _("Imported")
+        RESTORE = "restore", _("Restored")
+        LOGIN = "login", _("Signed in")
+        LOGOUT = "logout", _("Signed out")
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,

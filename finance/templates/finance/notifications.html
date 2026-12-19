@@ -1,16 +1,18 @@
 {% extends "finance/base.html" %}
 
-{% block title %}Notifications · Ledgerly{% endblock %}
+{% load i18n %}
+
+{% block title %}{% translate "Reminders" %} · Ledgerly{% endblock %}
 {% block content %}
 <section class="welcome-row">
   <div>
-    <p class="eyebrow">WHAT NEEDS ATTENTION</p>
-    <h1>Notifications</h1>
-    <p class="welcome-copy">Budget alerts, savings-plan reminders, and recurring payments due soon.</p>
+    <p class="eyebrow">{% translate "A FRIENDLY NUDGE" %}</p>
+    <h1>{% translate "Reminders" %}</h1>
+    <p class="welcome-copy">{% translate "A few things worth a look: budgets, savings plans, and payments coming up." %}</p>
   </div>
 </section>
 
-<section class="panel notifications-panel" aria-label="Finance notifications">
+<section class="panel notifications-panel" aria-label="{% translate 'Money reminders' %}">
   {% if notifications %}
   <div class="notification-list">
     {% for notification in notifications %}
@@ -27,8 +29,8 @@
   {% else %}
   <div class="empty-state">
     <span aria-hidden="true">◎</span>
-    <strong>You're all caught up</strong>
-    <p>There are no budget alerts or recurring payments due within seven days.</p>
+    <strong>{% translate "You’re all caught up" %}</strong>
+    <p>{% translate "Nothing needs your attention right now. We’ll let you know when something is coming up." %}</p>
   </div>
   {% endif %}
 </section>

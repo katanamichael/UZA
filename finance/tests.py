@@ -11,7 +11,9 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils.formats import date_format
 from django.utils import timezone
+from django.utils.translation import override
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from openpyxl import load_workbook
@@ -57,8 +59,45 @@ class DashboardTests(TestCase):
         response = self.client.get("/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No transactions yet")
+        self.assertContains(response, "Every money story starts somewhere.")
         self.assertContains(response, "$0.00")
+
+    def test_language_can_be_switched_and_persists_across_pages(self):
+        response = self.client.post(
+            reverse("set_language"),
+            {"language": "sw", "next": "/budgets/"},
+        )
+
+        self.assertRedirects(response, "/budgets/")
+        response = self.client.get("/budgets/")
+
+        self.assertIn('lang="sw"', response.content.decode())
+        self.assertContains(response, "Bajeti")
+        self.assertContains(response, "Chagua aina ya matumizi")
+
+    def test_language_can_be_selected_before_signing_in(self):
+        self.client.logout()
+        response = self.client.post(
+            reverse("set_language"),
+            {"language": "sw", "next": reverse("finance:login")},
+        )
+
+        self.assertRedirects(response, reverse("finance:login"))
+        response = self.client.get(reverse("finance:login"))
+
+        self.assertIn('lang="sw"', response.content.decode())
+        self.assertContains(response, "Karibu tena")
+
+    def test_date_formats_follow_kenyan_english_and_kiswahili_locales(self):
+        sample_date = datetime(2026, 12, 19).date()
+
+        with override("en-KE"):
+            self.assertEqual(date_format(sample_date, "DATE_FORMAT"), "19 Dec 2026")
+            self.assertEqual(date_format(sample_date, "SHORT_DATE_FORMAT"), "19/12/2026")
+
+        with override("sw"):
+            self.assertEqual(date_format(sample_date, "DATE_FORMAT"), "19 Dis 2026")
+            self.assertEqual(date_format(sample_date, "SHORT_DATE_FORMAT"), "19/12/2026")
 
     def test_account_can_be_edited_and_deleted(self):
         account = Account.objects.create(
@@ -194,11 +233,11 @@ class DashboardTests(TestCase):
         pages = {
             "/": ("Overview", "Financial position"),
             "/transactions/": ("Transactions", "All transactions"),
-            "/budgets/": ("Budgets", "Budget categories"),
-            "/savings-goals/": ("Savings goals", "Goal progress"),
-            "/reports/": ("Reports", "Cash flow"),
-            "/backups/": ("Backups", "JSON backup and restore"),
-            "/notifications/": ("Notifications", "Budget alerts"),
+            "/budgets/": ("Budgets", "A little plan for each category"),
+            "/savings-goals/": ("Savings goals", "Look how far you’ve come"),
+            "/reports/": ("Insights", "Cash flow"),
+            "/backups/": ("Backups", "A complete backup"),
+            "/notifications/": ("Reminders", "You’re all caught up"),
         }
 
         for path, (title, heading) in pages.items():
@@ -384,7 +423,7 @@ class DashboardTests(TestCase):
 
         self.assertEqual(Transaction.objects.count(), 0)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Please correct the highlighted fields.")
+        self.assertContains(response, "A couple of details need your attention.")
 
     def test_duplicate_budget_category_is_rejected(self):
         Budget.objects.create(owner=self.user, category="Food", monthly_limit=Decimal("300.00"))
@@ -396,7 +435,7 @@ class DashboardTests(TestCase):
 
         self.assertEqual(Budget.objects.count(), 1)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Please correct the highlighted fields.")
+        self.assertContains(response, "A couple of details need your attention.")
 
     def test_savings_contribution_increases_goal_progress(self):
         goal = SavingsGoal.objects.create(
@@ -624,7 +663,8 @@ class DashboardTests(TestCase):
         self.assertContains(backup_page, "Download PDF")
         self.assertContains(backup_page, "Download Excel")
         self.assertContains(backup_page, "Download JSON backup")
-        self.assertContains(backup_page, "Restore JSON backup")
+        self.assertContains(backup_page, "Restore from a JSON backup")
+        self.assertContains(backup_page, "Restore backup")
 
     def test_invalid_backup_record_does_not_replace_existing_data(self):
         Account.objects.create(owner=self.user, name="Keep this", kind=Account.Kind.BANK)
@@ -775,9 +815,10 @@ class DashboardTests(TestCase):
 
         response = self.client.get("/notifications/")
 
-        self.assertContains(response, "Emergency fund: monthly savings plan is behind.")
-        self.assertContains(response, "$25.00 of $100.00 contributed")
-        self.assertContains(response, "$75.00 remaining")
+        reminder = "Emergency fund: your monthly savings plan is waiting for you."
+        self.assertContains(response, reminder)
+        self.assertContains(response, "$25.00 of $100.00 added")
+        self.assertContains(response, "$75.00 to go")
 
         Transfer.objects.create(
             owner=self.user,
@@ -788,7 +829,7 @@ class DashboardTests(TestCase):
             date=today,
         )
         response = self.client.get("/notifications/")
-        self.assertNotContains(response, "Emergency fund: monthly savings plan is behind.")
+        self.assertNotContains(response, reminder)
 
     def test_savings_goal_form_saves_duration_and_monthly_plan(self):
         response = self.client.post(

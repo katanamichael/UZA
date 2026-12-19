@@ -1,12 +1,14 @@
 {% extends "finance/base.html" %}
 
-{% block title %}Activity · Ledgerly{% endblock %}
+{% load i18n %}
+
+{% block title %}{% translate "Activity" %} · Ledgerly{% endblock %}
 {% block content %}
 <section class="welcome-row">
   <div>
-    <p class="eyebrow">YOUR ACCOUNT</p>
-    <h1>Recent activity</h1>
-    <p class="welcome-copy">See what changed and when.</p>
+    <p class="eyebrow">{% translate "YOUR ACCOUNT" %}</p>
+    <h1>{% translate "Recent activity" %}</h1>
+    <p class="welcome-copy">{% translate "A clear record of what changed, and when." %}</p>
   </div>
 </section>
 
@@ -30,15 +32,15 @@
         </div>
         {% endif %}
       </div>
-      <time class="audit-log-time" datetime="{{ log.created_at|date:'c' }}">{{ log.created_at|date:"M j, Y" }} at {{ log.created_at|time:"g:i A" }}</time>
+      <time class="audit-log-time" datetime="{{ log.created_at|date:'c' }}">{{ log.created_at|date:"DATE_FORMAT" }} · {{ log.created_at|time:"TIME_FORMAT" }}</time>
     </article>
     {% endfor %}
   </div>
   {% else %}
   <div class="empty-state">
     <span aria-hidden="true">◷</span>
-    <strong>Nothing to show yet</strong>
-    <p>Changes to your account will appear here.</p>
+    <strong>{% translate "Nothing to show just yet" %}</strong>
+    <p>{% translate "Changes to your account will appear here as you go." %}</p>
   </div>
   {% endif %}
 </section>

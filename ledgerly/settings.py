@@ -26,6 +26,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -70,8 +71,14 @@ AUTH_PASSWORD_VALIDATORS = [
 LOGIN_URL = "finance:login"
 LOGIN_REDIRECT_URL = "finance:dashboard"
 LOGOUT_REDIRECT_URL = "finance:login"
-LANGUAGE_CODE = "en-us"
-TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "UTC")
+LANGUAGE_CODE = "en-KE"
+LANGUAGES = [
+    ("en", "English"),
+    ("sw", "Kiswahili"),
+]
+LOCALE_PATHS = [BASE_DIR / "finance" / "locale"]
+FORMAT_MODULE_PATH = ["finance.formats"]
+TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "Africa/Nairobi")
 USE_I18N = True
 USE_TZ = True
 SESSION_COOKIE_SECURE = not DEBUG

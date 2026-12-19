@@ -1,54 +1,54 @@
 {% extends "finance/base.html" %}
-{% load humanize %}
+{% load humanize i18n %}
 
-{% block title %}Transactions — Ledgerly{% endblock %}
+{% block title %}{% translate "Transactions" %} — Ledgerly{% endblock %}
 {% block content %}
 <section class="welcome-row">
   <div>
-    <p class="eyebrow">YOUR MONEY MOVING</p>
-    <h1>Transactions</h1>
-    <p class="welcome-copy">Add, search, and review your income and spending.</p>
+    <p class="eyebrow">{% translate "MONEY IN MOTION" %}</p>
+    <h1>{% translate "Transactions" %}</h1>
+    <p class="welcome-copy">{% translate "Keep track of what comes in and what goes out, all in one place." %}</p>
   </div>
-  <button class="button button-dark" type="button" data-open-form="transaction-form"><span aria-hidden="true">＋</span> Add transaction</button>
+  <button class="button button-dark" type="button" data-open-form="transaction-form"><span aria-hidden="true">＋</span> {% translate "Add a transaction" %}</button>
 </section>
 
 <section class="panel transactions-panel">
   <div class="section-heading">
-    <div><p class="eyebrow">LEDGER</p><h2>All transactions</h2></div>
-    <a class="text-button" href="{% url 'finance:export_transactions' %}">Export CSV</a>
+    <div><p class="eyebrow">{% translate "YOUR ACTIVITY" %}</p><h2>{% translate "All transactions" %}</h2></div>
+    <a class="text-button" href="{% url 'finance:export_transactions' %}">{% translate "Export CSV" %}</a>
   </div>
   <form class="transaction-filters" method="get" action="{% url 'finance:transactions' %}">
-    <select name="period" aria-label="Filter by period">{% for value, label in period_choices %}<option value="{{ value }}" {% if period == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    {% if period != "all" %}<input type="date" name="period_date" value="{{ period_date|date:'Y-m-d' }}" aria-label="Date within period">{% endif %}
-    <input type="search" name="q" value="{{ search }}" placeholder="Search description, category, or account" aria-label="Search transactions">
-    <select name="kind" aria-label="Filter by type"><option value="">All types</option><option value="income" {% if kind_filter == 'income' %}selected{% endif %}>Income</option><option value="expense" {% if kind_filter == 'expense' %}selected{% endif %}>Expense</option></select>
-    <input type="date" name="date_from" value="{{ date_from }}" aria-label="From date">
-    <input type="date" name="date_to" value="{{ date_to }}" aria-label="To date">
-    <button class="text-button" type="submit">Filter</button>
-    <a class="text-button" href="{% url 'finance:transactions' %}?period=all">Clear</a>
+    <select name="period" aria-label="{% translate 'Filter by period' %}">{% for value, label in period_choices %}<option value="{{ value }}" {% if period == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    {% if period != "all" %}<input type="date" name="period_date" value="{{ period_date|date:'Y-m-d' }}" aria-label="{% translate 'Date within period' %}">{% endif %}
+    <input type="search" name="q" value="{{ search }}" placeholder="{% translate 'Search description, category, or account' %}" aria-label="{% translate 'Search transactions' %}">
+    <select name="kind" aria-label="{% translate 'Filter by type' %}"><option value="">{% translate "All types" %}</option><option value="income" {% if kind_filter == 'income' %}selected{% endif %}>{% translate "Income" %}</option><option value="expense" {% if kind_filter == 'expense' %}selected{% endif %}>{% translate "Expense" %}</option></select>
+    <input type="date" name="date_from" value="{{ date_from }}" aria-label="{% translate 'From date' %}">
+    <input type="date" name="date_to" value="{{ date_to }}" aria-label="{% translate 'To date' %}">
+    <button class="text-button" type="submit">{% translate "Show results" %}</button>
+    <a class="text-button" href="{% url 'finance:transactions' %}?period=all">{% translate "Clear filters" %}</a>
   </form>
 
   <form class="inline-form {% if open_form != 'transaction-form' %}hidden{% endif %}" id="transaction-form" method="post">
     {% csrf_token %}<input type="hidden" name="action" value="transaction">
     {% if transaction_form.instance.pk %}<input type="hidden" name="item_id" value="{{ transaction_form.instance.pk }}">{% endif %}
-    {% if transaction_form.errors %}<div class="form-errors" role="alert">Please correct the highlighted fields.</div>{% endif %}
+    {% if transaction_form.errors %}<div class="form-errors" role="alert">{% translate "A couple of details need your attention." %}</div>{% endif %}
     <div class="form-grid">
-      <label for="{{ transaction_form.description.id_for_label }}">Description{{ transaction_form.description }}</label>
-      <label for="{{ transaction_form.amount.id_for_label }}">Amount ({{ currency }}){{ transaction_form.amount }}</label>
-      <label for="{{ transaction_form.kind.id_for_label }}">Type{{ transaction_form.kind }}</label>
-      <label for="{{ transaction_form.category.id_for_label }}">Category{{ transaction_form.category }}</label>
-      <label for="{{ transaction_form.date.id_for_label }}">Date{{ transaction_form.date }}</label>
-      <label for="{{ transaction_form.account.id_for_label }}">Account{{ transaction_form.account }}</label>
-      <label for="{{ transaction_form.currency.id_for_label }}">Transaction currency{{ transaction_form.currency }}</label>
+      <label for="{{ transaction_form.description.id_for_label }}">{% translate "Description" %}{{ transaction_form.description }}</label>
+      <label for="{{ transaction_form.amount.id_for_label }}">{% translate "Amount" %} ({{ currency }}){{ transaction_form.amount }}</label>
+      <label for="{{ transaction_form.kind.id_for_label }}">{% translate "Type" %}{{ transaction_form.kind }}</label>
+      <label for="{{ transaction_form.category.id_for_label }}">{% translate "Category" %}{{ transaction_form.category }}</label>
+      <label for="{{ transaction_form.date.id_for_label }}">{% translate "Date" %}{{ transaction_form.date }}</label>
+      <label for="{{ transaction_form.account.id_for_label }}">{% translate "Account" %}{{ transaction_form.account }}</label>
+      <label for="{{ transaction_form.currency.id_for_label }}">{% translate "Transaction currency" %}{{ transaction_form.currency }}</label>
     </div>
     {% for field in transaction_form %}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}{% endfor %}
-    <div class="form-actions"><button class="button button-dark button-small" type="submit">{% if transaction_form.instance.pk %}Update transaction{% else %}Save transaction{% endif %}</button><button class="text-button cancel-form" type="button">Cancel</button></div>
+    <div class="form-actions"><button class="button button-dark button-small" type="submit">{% if transaction_form.instance.pk %}{% translate "Update transaction" %}{% else %}{% translate "Save transaction" %}{% endif %}</button><button class="text-button cancel-form" type="button">{% translate "Cancel" %}</button></div>
   </form>
 
   <form class="csv-import" method="post" enctype="multipart/form-data">
     {% csrf_token %}<input type="hidden" name="action" value="import_csv">
-    <label>Import CSV ({{ currency }} amounts)<input type="file" name="file" accept=".csv,text/csv" required></label>
-    <button class="text-button" type="submit">Import</button>
+    <label>{% translate "Bring in a CSV file" %} ({{ currency }})<input type="file" name="file" accept=".csv,text/csv" required></label>
+    <button class="text-button" type="submit">{% translate "Import" %}</button>
   </form>
 
   {% if transactions %}
@@ -58,21 +58,21 @@
       <span class="transaction-symbol {% if transaction.kind == 'income' %}income{% else %}expense{% endif %}" aria-hidden="true">{% if transaction.kind == 'income' %}↓{% else %}↗{% endif %}</span>
       <div>
         <p class="transaction-name">{{ transaction.description }}</p>
-        <p class="transaction-meta">{{ transaction.category }} · {{ transaction.date|date:"M j" }}</p>
+        <p class="transaction-meta">{{ transaction.category }} · {{ transaction.date|date:"SHORT_DATE_FORMAT" }}</p>
       </div>
       <div class="transaction-right">
-        <a class="transaction-delete" href="?edit_transaction={{ transaction.pk }}#transaction-form">Edit</a>
+        <a class="transaction-delete" href="?edit_transaction={{ transaction.pk }}#transaction-form">{% translate "Edit" %}</a>
         <p class="transaction-amount {% if transaction.kind == 'income' %}income{% endif %}">{% if transaction.kind == 'income' %}+{% else %}−{% endif %}{{ currency_symbol }}{{ transaction.display_amount|floatformat:2|intcomma }}</p>
-        <form method="post" class="delete-form" data-confirm="Delete this transaction?">
+        <form method="post" class="delete-form" data-confirm="{% translate 'Delete this transaction?' %}">
           {% csrf_token %}<input type="hidden" name="action" value="delete_transaction"><input type="hidden" name="item_id" value="{{ transaction.pk }}">
-          <button class="transaction-delete" type="submit">Delete</button>
+          <button class="transaction-delete" type="submit">{% translate "Delete" %}</button>
         </form>
       </div>
     </article>
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state"><span aria-hidden="true">↕</span><strong>No transactions yet</strong><p>Add your first income or expense to see your cash flow.</p><button class="text-button" type="button" data-open-form="transaction-form">＋ Add your first transaction</button></div>
+  <div class="empty-state"><span aria-hidden="true">↕</span><strong>{% translate "Nothing here just yet" %}</strong><p>{% translate "Add your first income or expense and your money story will start to take shape." %}</p><button class="text-button" type="button" data-open-form="transaction-form">＋ {% translate "Add your first transaction" %}</button></div>
   {% endif %}
 </section>
 {% endblock %}

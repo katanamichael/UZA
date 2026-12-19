@@ -20,7 +20,9 @@ from django.db.models.functions import ExtractYear
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.dateparse import parse_date
+from django.utils.translation import gettext as _, gettext_lazy
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -76,24 +78,24 @@ PAGE_TEMPLATES = {
 }
 
 PAGE_TITLES = {
-    "dashboard": "Overview",
-    "transactions": "Transactions",
-    "budgets": "Budgets",
-    "savings_goals": "Savings goals",
-    "reports": "Reports",
-    "backups": "Backups",
-    "audit_log": "Activity",
-    "notifications": "Notifications",
+    "dashboard": gettext_lazy("Overview"),
+    "transactions": gettext_lazy("Transactions"),
+    "budgets": gettext_lazy("Budgets"),
+    "savings_goals": gettext_lazy("Savings goals"),
+    "reports": gettext_lazy("Insights"),
+    "backups": gettext_lazy("Backups"),
+    "audit_log": gettext_lazy("Activity"),
+    "notifications": gettext_lazy("Reminders"),
 }
 
 CENT = Decimal("0.01")
 PERIOD_CHOICES = (
-    ("all", "All time"),
-    ("day", "Daily"),
-    ("week", "Weekly"),
-    ("month", "Monthly"),
-    ("quarter", "Quarterly"),
-    ("year", "Yearly"),
+    ("all", gettext_lazy("All time")),
+    ("day", gettext_lazy("Daily")),
+    ("week", gettext_lazy("Weekly")),
+    ("month", gettext_lazy("Monthly")),
+    ("quarter", gettext_lazy("Quarterly")),
+    ("year", gettext_lazy("Yearly")),
 )
 
 
@@ -115,8 +117,8 @@ def _period_range(period, anchor):
     elif period == "year":
         start, end = date(anchor.year, 1, 1), date(anchor.year, 12, 31)
     else:
-        return None, None, "All time"
-    return start, end, f"{start:%b %d, %Y} – {end:%b %d, %Y}"
+        return None, None, _("All time")
+    return start, end, f"{date_format(start, 'DATE_FORMAT')} – {date_format(end, 'DATE_FORMAT')}"
 
 
 def _current_page(request):
@@ -138,7 +140,7 @@ def audit_log(request):
         {
             "audit_logs": present_audit_logs(logs, request.user),
             "active_page": "audit_log",
-            "page_title": "Activity",
+            "page_title": _("Activity"),
             "fx_source": fx_source,
             "fx_effective_date": fx_effective_date,
         },
@@ -192,19 +194,22 @@ def _finance_notifications(user, currency):
         available = budget.monthly_limit + rollover
         if spent > available:
             kind = "warning"
-            message = f"{budget.category} is over budget this month."
+            message = _("%(category)s is over budget this month.") % {"category": budget.category}
         elif available and spent / available >= Decimal("0.9"):
             kind = "notice"
-            message = f"{budget.category} has less than 10% of its budget left."
+            message = _("%(category)s has less than 10%% of its budget left.") % {"category": budget.category}
         else:
             continue
         notifications.append(
             {
                 "kind": kind,
                 "icon": "▤",
-                "title": "Budget alert",
+                "title": _("Budget alert"),
                 "message": message,
-                "detail": f"{CURRENCIES.get(currency, '$')}{convert_currency(spent, currency, rates):,.2f} spent of {CURRENCIES.get(currency, '$')}{convert_currency(available, currency, rates):,.2f}",
+                "detail": _("%(spent)s spent of %(available)s") % {
+                    "spent": f"{CURRENCIES.get(currency, '$')}{convert_currency(spent, currency, rates):,.2f}",
+                    "available": f"{CURRENCIES.get(currency, '$')}{convert_currency(available, currency, rates):,.2f}",
+                },
             }
         )
 
@@ -227,12 +232,14 @@ def _finance_notifications(user, currency):
                 {
                     "kind": "notice",
                     "icon": "◎",
-                    "title": "Savings plan reminder",
-                    "message": f"{goal.name}: monthly savings plan is behind.",
+                    "title": _("Savings plan reminder"),
+                    "message": _("%(goal)s: your monthly savings plan is waiting for you.") % {"goal": goal.name},
                     "detail": (
-                        f"{CURRENCIES.get(currency, '$')}{convert_currency(contributed, currency, rates):,.2f} "
-                        f"of {CURRENCIES.get(currency, '$')}{convert_currency(goal.monthly_contribution, currency, rates):,.2f} "
-                        f"contributed · {CURRENCIES.get(currency, '$')}{convert_currency(remaining_this_month, currency, rates):,.2f} remaining"
+                        _("%(contributed)s of %(planned)s added · %(remaining)s to go") % {
+                            "contributed": f"{CURRENCIES.get(currency, '$')}{convert_currency(contributed, currency, rates):,.2f}",
+                            "planned": f"{CURRENCIES.get(currency, '$')}{convert_currency(goal.monthly_contribution, currency, rates):,.2f}",
+                            "remaining": f"{CURRENCIES.get(currency, '$')}{convert_currency(remaining_this_month, currency, rates):,.2f}",
+                        }
                     ),
                 }
             )
@@ -244,8 +251,11 @@ def _finance_notifications(user, currency):
                 {
                     "kind": "notice",
                     "icon": "⟳",
-                    "title": "Upcoming recurring payment",
-                    "message": f"{item.name} is due {item.next_date.strftime('%b %d').replace(' 0', ' ')}.",
+                    "title": _("Coming up soon"),
+                    "message": _("%(name)s is due %(date)s.") % {
+                        "name": item.name,
+                        "date": date_format(item.next_date, "SHORT_DATE_FORMAT"),
+                    },
                     "detail": f"{CURRENCIES.get(currency, '$')}{convert_currency(item.amount, currency, rates):,.2f} · {item.get_frequency_display()}",
                 }
             )
@@ -266,7 +276,7 @@ def notifications(request):
             "currency_symbol": CURRENCIES.get(currency, "$"),
             "currencies": CURRENCIES.items(),
             "active_page": "notifications",
-            "page_title": "Notifications",
+            "page_title": _("Reminders"),
             "fx_source": fx_source,
             "fx_effective_date": fx_effective_date,
         },
@@ -1006,10 +1016,16 @@ def restore_backup(user, payload):
 @login_required
 def account_settings(request):
     password_form = PasswordChangeForm(request.user)
+    password_form.fields["old_password"].label = _("Current password")
+    password_form.fields["new_password1"].label = _("New password")
+    password_form.fields["new_password2"].label = _("Confirm new password")
     email_form = forms.EmailField(initial=request.user.email, required=True)
     if request.method == "POST":
         if request.POST.get("action") == "change_password":
             password_form = PasswordChangeForm(request.user, request.POST)
+            password_form.fields["old_password"].label = _("Current password")
+            password_form.fields["new_password1"].label = _("New password")
+            password_form.fields["new_password2"].label = _("Confirm new password")
             if password_form.is_valid():
                 password_form.save()
                 from django.contrib.auth import update_session_auth_hash
@@ -1018,7 +1034,7 @@ def account_settings(request):
                     user=request.user,
                     defaults={"session_key": request.session.session_key},
                 )
-                messages.success(request, "Your password was changed.")
+                messages.success(request, _("Your password was changed."))
                 return redirect("finance:settings")
         elif request.POST.get("action") == "update_email":
             email_form = forms.EmailField(required=True)
@@ -1027,21 +1043,21 @@ def account_settings(request):
                 email = email.strip().lower()
                 from django.contrib.auth import get_user_model
                 if get_user_model().objects.filter(email__iexact=email).exclude(pk=request.user.pk).exists():
-                    raise ValidationError("An account already uses this email address.")
+                    raise ValidationError(_("An account already uses this email address."))
                 request.user.email = email
                 request.user.save(update_fields=["email"])
-                messages.success(request, "Your recovery email was updated.")
+                messages.success(request, _("Your recovery email was updated."))
                 return redirect("finance:settings")
             except ValidationError as error:
                 messages.error(request, str(error))
         elif request.POST.get("action") == "delete_account":
             if request.POST.get("confirm") != "yes":
-                messages.error(request, "Confirm account deletion before continuing.")
+                messages.error(request, _("Please confirm account deletion before continuing."))
             else:
                 user = request.user
                 logout(request)
                 user.delete()
-                messages.success(request, "Your Ledgerly account and finance data were deleted.")
+                messages.success(request, _("Your Ledgerly account and finance data were deleted."))
                 return redirect("finance:login")
     return render(
         request,
@@ -1050,7 +1066,7 @@ def account_settings(request):
             "password_form": password_form,
             "recovery_email": request.user.email,
             "active_page": "settings",
-            "page_title": "Account settings",
+            "page_title": _("Account settings"),
         },
     )
 
@@ -1087,20 +1103,20 @@ def dashboard(request):
                     request,
                     "update",
                     "Preference",
-                    "Display currency changed",
+                    _("Display currency changed"),
                     {"currency": {"before": currency, "after": selected}},
                 )
             else:
-                messages.error(request, "Choose a supported currency.")
+                messages.error(request, _("Choose a supported currency."))
             return _redirect_current_page(request)
         if action == "restore_backup":
             upload = request.FILES.get("file")
             if request.POST.get("confirm_replace") != "yes":
-                messages.error(request, "Confirm that restore will replace your current finance data.")
+                messages.error(request, _("Confirm that restoring will replace your current finance data."))
             elif not upload:
-                messages.error(request, "Choose a Ledgerly JSON backup to restore.")
+                messages.error(request, _("Choose a Ledgerly JSON backup to restore."))
             elif upload.size > 20 * 1024 * 1024:
-                messages.error(request, "The backup file must be 20 MB or smaller.")
+                messages.error(request, _("The backup file must be 20 MB or smaller."))
             else:
                 try:
                     payload = json.loads(upload.read().decode("utf-8"))
@@ -1115,7 +1131,7 @@ def dashboard(request):
                     backed_up_currency = payload.get("currency")
                     if backed_up_currency in CURRENCIES:
                         request.session["currency"] = backed_up_currency
-                    messages.success(request, "Your finance data was restored from the backup.")
+                    messages.success(request, _("Your finance data was restored from the backup."))
                 except (
                     UnicodeDecodeError,
                     json.JSONDecodeError,
@@ -1125,7 +1141,10 @@ def dashboard(request):
                     TypeError,
                     KeyError,
                 ) as error:
-                    messages.error(request, f"Backup restore failed; no data was changed. {error}")
+                    messages.error(
+                        request,
+                        _("Backup restore failed; no data was changed. %(error)s") % {"error": error},
+                    )
             return _redirect_current_page(request)
         if action == "transaction":
             item_id = request.POST.get("item_id")
@@ -1139,7 +1158,7 @@ def dashboard(request):
             if form.is_valid():
                 transaction = form.save(commit=False)
                 input_currency = form.cleaned_data["currency"] or currency
-                rates, _, _ = get_exchange_rates()
+                rates, fx_source, fx_effective_date = get_exchange_rates()
                 original_amount = form.cleaned_data["amount"]
                 if (
                     instance
@@ -1166,13 +1185,13 @@ def dashboard(request):
                     model_changes(before_values, model_values(transaction)),
                     object_id=transaction.pk,
                 )
-                messages.success(request, "Transaction updated." if item_id else "Transaction added.")
+                messages.success(request, _("Transaction updated.") if item_id else _("Transaction added."))
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, transaction_form=form, open_form="transaction-form")
         if action == "import_csv":
             upload = request.FILES.get("file")
             if not upload:
-                messages.error(request, "Choose a CSV file to import.")
+                messages.error(request, _("Choose a CSV file to import."))
             else:
                 try:
                     reader = csv.DictReader(TextIOWrapper(upload.file, encoding="utf-8-sig"))
@@ -1205,7 +1224,7 @@ def dashboard(request):
                             if not form.is_valid():
                                 raise ValueError(f"Row {row_number}: {form.errors.as_text()}")
                             entry = form.save(commit=False)
-                            rates, _, _ = get_exchange_rates()
+                            rates, fx_source, fx_effective_date = get_exchange_rates()
                             entry.original_amount = form.cleaned_data["amount"]
                             entry.currency = file_currency
                             entry.exchange_rate = usd_per_unit(file_currency, rates)
@@ -1223,7 +1242,14 @@ def dashboard(request):
                                 object_id=entry.pk,
                             )
                             imported += 1
-                    messages.success(request, f"Imported {imported} transaction(s). Amounts were read in {file_currency}.")
+                    messages.success(
+                        request,
+                        ngettext(
+                            "%(count)d transaction imported. Amounts were read in %(currency)s.",
+                            "%(count)d transactions imported. Amounts were read in %(currency)s.",
+                            imported,
+                        ) % {"count": imported, "currency": file_currency},
+                    )
                 except (ValueError, UnicodeDecodeError, csv.Error) as error:
                     messages.error(request, str(error))
             return _redirect_current_page(request)
@@ -1234,7 +1260,7 @@ def dashboard(request):
             form = AccountForm(request.POST, instance=instance)
             if form.is_valid():
                 account = form.save(commit=False)
-                rates, _, _ = get_exchange_rates()
+                rates, fx_source, fx_effective_date = get_exchange_rates()
                 account.opening_balance = to_base_currency(
                     form.cleaned_data["opening_balance"], form.cleaned_data["currency"], rates
                 )
@@ -1248,7 +1274,7 @@ def dashboard(request):
                     model_changes(before_values, model_values(account)),
                     object_id=account.pk,
                 )
-                messages.success(request, "Account updated." if item_id else "Account added.")
+                messages.success(request, _("Account updated.") if item_id else _("Account added."))
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, account_form=form, open_form="account-form")
         if action == "transfer":
@@ -1259,7 +1285,7 @@ def dashboard(request):
             if form.is_valid():
                 transfer = form.save(commit=False)
                 input_currency = form.cleaned_data["currency"] or currency
-                rates, _, _ = get_exchange_rates()
+                rates, fx_source, fx_effective_date = get_exchange_rates()
                 transfer.original_amount = form.cleaned_data["amount"]
                 transfer.currency = input_currency
                 transfer.exchange_rate = usd_per_unit(input_currency, rates)
@@ -1276,7 +1302,7 @@ def dashboard(request):
                     model_changes(before_values, model_values(transfer)),
                     object_id=transfer.pk,
                 )
-                messages.success(request, "Transfer updated." if item_id else "Transfer recorded.")
+                messages.success(request, _("Transfer updated.") if item_id else _("Transfer recorded."))
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, transfer_form=form, open_form="transfer-form")
         if action == "budget":
@@ -1305,7 +1331,7 @@ def dashboard(request):
                     model_changes(before_values, model_values(budget)),
                     object_id=budget.pk,
                 )
-                messages.success(request, "Monthly budget updated." if item_id else "Monthly budget added.")
+                messages.success(request, _("Monthly budget updated.") if item_id else _("Monthly budget added."))
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, budget_form=form, open_form="budget-form")
         if action == "goal":
@@ -1333,7 +1359,7 @@ def dashboard(request):
                     model_changes(before_values, model_values(goal)),
                     object_id=goal.pk,
                 )
-                messages.success(request, "Savings goal updated." if item_id else "Savings goal created.")
+                messages.success(request, _("Savings goal updated.") if item_id else _("Savings goal created."))
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, goal_form=form, open_form="goal-form")
         if action == "recurring":
@@ -1344,7 +1370,7 @@ def dashboard(request):
             if form.is_valid():
                 recurring = form.save(commit=False)
                 input_currency = form.cleaned_data["currency"] or currency
-                rates, _, _ = get_exchange_rates()
+                rates, fx_source, fx_effective_date = get_exchange_rates()
                 recurring.original_amount = form.cleaned_data["amount"]
                 recurring.currency = input_currency
                 recurring.exchange_rate = usd_per_unit(input_currency, rates)
@@ -1361,7 +1387,7 @@ def dashboard(request):
                     model_changes(before_values, model_values(recurring)),
                     object_id=recurring.pk,
                 )
-                messages.success(request, "Recurring item updated." if item_id else "Recurring item added.")
+                messages.success(request, _("Regular payment updated.") if item_id else _("Regular payment added."))
                 return _redirect_current_page(request)
             return render_dashboard(request, today, currency, recurring_form=form, open_form="recurring-form")
         if action == "planned_transaction":
@@ -1372,7 +1398,7 @@ def dashboard(request):
             if form.is_valid():
                 planned = form.save(commit=False)
                 input_currency = form.cleaned_data["currency"] or currency
-                rates, _, _ = get_exchange_rates()
+                rates, fx_source, fx_effective_date = get_exchange_rates()
                 planned.original_amount = form.cleaned_data["amount"]
                 planned.currency = input_currency
                 planned.exchange_rate = usd_per_unit(input_currency, rates)
@@ -1389,7 +1415,7 @@ def dashboard(request):
                     model_changes(before_values, model_values(planned)),
                     object_id=planned.pk,
                 )
-                messages.success(request, "Planned transaction updated." if item_id else "Planned transaction added.")
+                messages.success(request, _("Planned transaction updated.") if item_id else _("Planned transaction added."))
                 return _redirect_current_page(request)
             return render_dashboard(
                 request, today, currency, planned_form=form, open_form="planned-form"
@@ -1422,7 +1448,7 @@ def dashboard(request):
                 model_changes(None, model_values(transaction)),
                 object_id=transaction.pk,
             )
-            messages.success(request, f"{item.name} recorded as a transaction.")
+            messages.success(request, _("%(name)s was recorded as a transaction.") % {"name": item.name})
             return _redirect_current_page(request)
         if action == "record_planned_transaction":
             item = get_object_or_404(
@@ -1461,14 +1487,17 @@ def dashboard(request):
                 model_changes(None, model_values(transaction)),
                 object_id=transaction.pk,
             )
-            messages.success(request, f"{item.description} recorded as a transaction.")
+            messages.success(
+                request,
+                _("%(description)s was recorded as a transaction.") % {"description": item.description},
+            )
             return _redirect_current_page(request)
         if action == "add_savings":
             goal = get_object_or_404(SavingsGoal, pk=request.POST.get("goal_id"), owner=request.user)
             form = AddSavingsForm(request.POST, user=request.user)
             if form.is_valid():
                 input_currency = form.cleaned_data["currency"]
-                rates, _, _ = get_exchange_rates()
+                rates, fx_source, fx_effective_date = get_exchange_rates()
                 original_amount = form.cleaned_data["amount"]
                 transfer = Transfer(
                     source=form.cleaned_data["source"],
@@ -1494,7 +1523,7 @@ def dashboard(request):
                     model_changes(None, model_values(transfer)),
                     object_id=transfer.pk,
                 )
-                messages.success(request, f"Savings added to {goal.name}.")
+                messages.success(request, _("Savings added to %(goal)s.") % {"goal": goal.name})
                 return _redirect_current_page(request)
             return render_dashboard(
                 request,
@@ -1509,13 +1538,13 @@ def dashboard(request):
             "delete_recurring", "delete_planned_transaction",
         }:
             delete_map = {
-                "delete_transaction": (Transaction, "Transaction", "Transaction deleted."),
-                "delete_account": (Account, "Account", "Account deleted."),
-                "delete_transfer": (Transfer, "Transfer", "Transfer deleted."),
-                "delete_budget": (Budget, "Budget", "Budget deleted."),
-                "delete_goal": (SavingsGoal, "Savings goal", "Savings goal deleted."),
-                "delete_recurring": (RecurringPayment, "Recurring item", "Recurring item deleted."),
-                "delete_planned_transaction": (PlannedTransaction, "Planned transaction", "Planned transaction deleted."),
+                "delete_transaction": (Transaction, "Transaction", _("Transaction deleted.")),
+                "delete_account": (Account, "Account", _("Account deleted.")),
+                "delete_transfer": (Transfer, "Transfer", _("Transfer deleted.")),
+                "delete_budget": (Budget, "Budget", _("Budget deleted.")),
+                "delete_goal": (SavingsGoal, "Savings goal", _("Savings goal deleted.")),
+                "delete_recurring": (RecurringPayment, "Recurring item", _("Regular payment deleted.")),
+                "delete_planned_transaction": (PlannedTransaction, "Planned transaction", _("Planned transaction deleted.")),
             }
             model, object_type, success_message = delete_map[action]
             item = get_object_or_404(model, pk=request.POST.get("item_id"), owner=request.user)
@@ -1533,7 +1562,7 @@ def dashboard(request):
             )
             messages.success(request, success_message)
             return _redirect_current_page(request)
-        messages.error(request, "That action is not available.")
+        messages.error(request, _("That action is not available."))
         return _redirect_current_page(request)
 
     return render_dashboard(request, today, currency)
@@ -1840,11 +1869,11 @@ def render_dashboard(
 
     # Match chart granularity to the selected range; all-time data is grouped yearly below.
     if period == "day":
-        chart_buckets = [(period_start, period_end, period_start.strftime("%b %d"))]
+        chart_buckets = [(period_start, period_end, date_format(period_start, "SHORT_DATE_FORMAT"))]
     elif period == "week":
         chart_buckets = [
             (period_start + timedelta(days=offset), period_start + timedelta(days=offset),
-             (period_start + timedelta(days=offset)).strftime("%a"))
+             date_format(period_start + timedelta(days=offset), "D"))
             for offset in range(7)
         ]
     elif period == "month":
@@ -1860,7 +1889,7 @@ def render_dashboard(
         while bucket_start <= period_end:
             next_month = date(bucket_start.year + (bucket_start.month == 12), bucket_start.month % 12 + 1, 1)
             bucket_end = next_month - timedelta(days=1)
-            chart_buckets.append((bucket_start, bucket_end, bucket_start.strftime("%b %Y")))
+            chart_buckets.append((bucket_start, bucket_end, date_format(bucket_start, "YEAR_MONTH_FORMAT")))
             bucket_start = next_month
     else:
         chart_buckets = []
@@ -1997,7 +2026,7 @@ def render_dashboard(
         projected_balance += flow
         forecast_series.append(
             {
-                "label": date(year, month, 1).strftime("%b %Y"),
+                "label": date_format(date(year, month, 1), "YEAR_MONTH_FORMAT"),
                 "recurring_and_planned_net": convert_currency(flow, currency, rates),
                 "projected_net_worth": convert_currency(projected_balance, currency, rates),
             }

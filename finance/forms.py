@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
+from django.utils.translation import gettext_lazy as _
 
 from .models import (
     Account,
@@ -17,6 +18,7 @@ from .models import (
 
 class RegistrationForm(UserCreationForm):
     email = forms.EmailField(
+        label=_("Email address"),
         required=True,
         widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "email"}),
     )
@@ -24,11 +26,16 @@ class RegistrationForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = get_user_model()
         fields = ("username", "email", "password1", "password2")
+        labels = {
+            "username": _("Username"),
+            "password1": _("Password"),
+            "password2": _("Confirm password"),
+        }
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if get_user_model().objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError("An account already uses this email address.")
+            raise forms.ValidationError(_("An account already uses this email address."))
         return email
 
 
@@ -132,7 +139,7 @@ class AddSavingsForm(forms.Form):
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("source") and cleaned.get("source") == cleaned.get("destination"):
-            self.add_error("destination", "Choose a different savings account.")
+            self.add_error("destination", _("Choose a different savings account."))
         return cleaned
 
 
@@ -186,7 +193,7 @@ class TransferForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("source") and cleaned.get("source") == cleaned.get("destination"):
-            self.add_error("destination", "Choose a different destination account.")
+            self.add_error("destination", _("Choose a different destination account."))
         return cleaned
 
 

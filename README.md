@@ -4,6 +4,8 @@ Each account is limited to one active login session. Signing in again replaces t
 
 A Django personal finance tracker for accounts, transactions, transfers, monthly budgets, savings goals, recurring items, reminders, reports, backups, and cash-flow projections. Each signed-in user has a separate set of finance records stored in a local SQLite database.
 
+The interface is available in English and Kiswahili. Use the language selector on the sign-in page or in the app header; date and time defaults follow the Kenya locale and Nairobi time zone.
+
 Transactions, budgets, savings goals, reports, and backups each have a dedicated page. The overview focuses on monthly totals, accounts, and upcoming items.
 
 Monetary values are stored in USD as the base currency. Transactions, transfers, recurring items, and planned transactions also retain their entered currency, original amount, and applied rate. Exchange rates are fetched daily from Frankfurter and cached locally; if the service is unavailable, the app uses the last cached rates and then manual fallback rates. Frankfurter currently does not provide KES, so KES uses the configured manual fallback rate. Rates are informational estimates and are not financial advice.
